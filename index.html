@@ -313,6 +313,11 @@ function mark(what,key){var r=rows().filter(function(x){return x.key===key})[0];
  if(!confirm(q))return;call('wDo',[S.t,what,{key:key,name:r.name,amt:r.stillOwes||r.owes}],function(){toast('Saved');draw()},{state:1})}
 function freshFor(key){if(S.x.freshKey===key)return;S.x.freshKey=key;S.x.checkedAt=null;load(true,true,function(){S.x.checkedAt=new Date();draw()})}
 function fresh(){var t=S.x.checkedAt;return '<div class="row" style="margin:6px 0 10px"><span class="sm">'+(t?'Square checked '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' ✓':'Getting the newest numbers from Square…')+'</span><a href="#" class="sm" onclick="S.x.freshKey=null;freshFor(S.x.key||\'list\');return false">↻ Refresh</a></div>'}
+function mathBox(r){if(r.tips===null||r.tips===undefined)return '';var d=Math.round((r.tips-r.cash)*100)/100;
+ return '<div class="card" style="background:var(--bg)"><div class="sm" style="margin-bottom:6px"><b>Check it with their shift report</b> (TIP DETAILS)</div>'+
+ '<div class="row"><span>Non-cash tips</span><span class="v">'+m(r.tips)+'</span></div><div class="row"><span>− Cash sales</span><span class="v">'+m(r.cash)+'</span></div>'+
+ '<div class="row" style="border-top:1px solid #0002;padding-top:6px"><span>'+(d<0?'They owe the house':'The house owes them')+'</span><span class="v">'+m(Math.abs(d))+' → <b>'+md(Math.round(Math.abs(d)))+'</b></span></div>'+
+ '<div class="sm" style="margin-top:6px">Rounded to the dollar. Don\'t use the Service charges line: it\'s already in Non-cash tips.</div></div>'}
 var HOWTO='<details class="more"><summary>How is this worked out?</summary><p class="sm">From the server\'s shift report: <b>Non-cash tips − Cash sales</b>, rounded to the dollar (49¢ down, 50¢ up).<br>Non-cash tips already has their 18% and card tips in it. <b>Don\'t add the Service charges line</b> (it has the 3% card fee, which is the restaurant\'s).<br>Below zero = they pay the house. Above zero = the house pays them at close.</p></details>';
 function oneV(){var r=rows().filter(function(x){return x.key===S.x.key})[0];if(!r)return '<button class="back" onclick="S.v=S.x.ret;draw()">‹ Back</button>';
  if(!S.x.cres)freshFor(S.x.key);
@@ -323,7 +328,7 @@ function oneV(){var r=rows().filter(function(x){return x.key===S.x.key})[0];if(!
    (c.short&&c.pid?whyV('SERVER',-1,c.pid):'')+
    '<p class="say">Put the cash in the <b>SAFE CASH bag</b>.</p><button class="btn" onclick="S.x.cres=null;S.x.okd=0;S.v=S.x.ret;load(false)">Done</button>';
   return h}
- h+='<h2>Collect from '+esc(first(r.name))+'</h2><p class="say"><b>'+esc(first(r.name))+'</b> owes <b>'+md(amt)+'</b>.<br>Count what they give you.</p><p class="muted">Rounded to the dollar. Their shift report may show cents: that\'s OK.</p>'+fresh()+HOWTO;
+ h+='<h2>Collect from '+esc(first(r.name))+'</h2>'+(r.got===null?mathBox(r):'')+'<p class="say"><b>'+esc(first(r.name))+'</b> hands you <b>'+md(amt)+'</b>.<br>Count it in front of them.</p>'+fresh();
  if(S.x.try===2)h+='<div class="res mid">That\'s '+(S.x.over?m(S.x.over)+' more':m(S.x.short)+' less')+' than Square says. Count it one more time.</div>';
  h+='<label>How much did they give you?</label><input id="amt" inputmode="decimal" placeholder="0.00" data-focus><button class="btn gbtn" onclick="saveCollect()">Save</button>';
  h+='<button class="link" onclick="wrongAmt()">Square\'s amount looks wrong</button>';
@@ -361,6 +366,7 @@ function payV(){var L=payList(),bag=cashIn(),h='<h2>Pay people</h2><div class="r
  L.forEach(function(r){var p=payState(r);h+='<div class="card"><div class="row"><span class="pn">'+esc(r.name)+'</span>'+(p.done?'':'<span class="v">'+md(p.give)+'</span>')+'</div>';
   if(p.done)h+='<div class="chip '+(/Paid/.test(p.msg)?'okc':'mid')+'">'+esc(p.msg)+(/Paid/.test(p.msg)&&p.left>=0.01?' · '+m(p.left)+' on paycheck':'')+'</div>';
   if(p.done&&S.x.got&&S.x.got[r.key]&&S.x.got[r.key]!=='done')h+='<p class="say" style="margin:8px 0 0">'+esc(first(r.name))+', did you get it?</p><div class="half"><button class="btn gbtn" onclick="gotIt(\''+esc(r.key)+'\',1)">I got it ✓</button><button class="btn btn2" onclick="gotIt(\''+esc(r.key)+'\',0)">No</button></div>';
+  if(r.tips!==null&&r.tips!==undefined&&!r.paid)h+='<div class="sm">Shift report: Non-cash tips '+m(r.tips)+' − Cash sales '+m(r.cash)+' = '+m(Math.round((r.tips-r.cash)*100)/100)+'</div>';
   if(!p.done){open++;h+='<div class="muted">Owed '+m(p.left)+(p.left-p.give>=0.01?' · hand '+md(p.give)+', the '+m(p.left-p.give)+' goes on their paycheck':'')+'</div><div class="half"><button class="btn gbtn" onclick="payGo(\''+esc(r.key)+'\','+p.give+')">Paid '+md(p.give)+'</button><button class="btn btn2" onclick="notHere(\''+esc(r.key)+'\')">Not here – paycheck</button></div>'}
   h+='</div>'});
  return h+'<button class="btn" '+(open?'disabled':'')+' onclick="next()">Next</button>'+(open?'<p class="sm">Tap Paid or Not here for everyone above.</p>':'')}
