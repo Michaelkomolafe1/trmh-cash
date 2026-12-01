@@ -176,7 +176,7 @@ var FLOWS={
   {id:'rec',kind:'info',t:'Old store receipts',say:'Any old store receipts in the safe or the old petty cash envelope? Put them in <b>Joan\'s folder</b>. None? Just tap Done.',btn:'Done'},
   {id:'done',kind:'end',t:'You\'re open ✓',say:'Put the drawer in the register. Get an empty zipper bag (or envelope) and write <b>TODAY\'S CASH</b> on it. Everything else goes in the safe.'}],
  open:[
-  {id:'ybag',kind:'count',box:'BAG',show:function(){return W().yUnfinished},t:"Count the TODAY'S CASH bag",say:"Yesterday's close wasn't finished. Count everything in the TODAY'S CASH bag."},
+  {id:'ybag',kind:'count',box:'BAG',show:function(){return W().yUnfinished||W().bagHas},t:"Count the TODAY'S CASH bag",say:function(){return W().yUnfinished?"Yesterday's close wasn't finished. Count everything in the TODAY'S CASH bag.":"Count the cash left in the TODAY'S CASH bag from last night. Leave it in the bag."}},
   {id:'drawer',kind:'count',box:'DRAWER',t:'Count the drawer',say:'Take the drawer and the SPARE CASH envelope out of the safe. Count every bill and coin in the drawer.'},
   {id:'fix',kind:'fix',show:function(){return !!W().fix}},
   {id:'spare',kind:'count',box:'SPARE',rec:1,t:'Count the SPARE CASH envelope',say:'Count the cash in the SPARE CASH envelope. Then add up the receipts.'},
@@ -191,13 +191,13 @@ var FLOWS={
   {id:'done',kind:'end',act:'handoff',t:'It\'s yours now ✓',say:'You\'re in charge of the cash from here.'}],
  close:[
   {id:'collect',kind:'collect',part:'1 Collect'},
-  {id:'bag',kind:'count',part:'1 Collect',box:'BAG',t:"Count the TODAY'S CASH bag",say:function(){return (W().tomorrowHas||S.x.tomDone?"First put ALL the cash from the <b>TOMORROW envelope</b> into the bag. ":'')+"Count everything in the TODAY'S CASH bag."}},
+  {id:'bag',kind:'count',part:'1 Collect',box:'BAG',t:"Count the TODAY'S CASH bag",say:function(){return (W().tomorrowHas||S.x.tomDone?"First put ALL the cash from the <b>TOMORROW envelope</b> into the bag. ":'')+"Take the TODAY'S CASH bag out of the safe. Count everything in it."}},
   {id:'drawer',kind:'count',part:'2 Count',box:'DRAWER',t:'Count the drawer',say:'Take the drawer out of the register. Count every bill and coin.'},
   {id:'fix',kind:'fix',part:'2 Count',show:function(){return !!W().fix}},
   {id:'spare',kind:'count',part:'2 Count',box:'SPARE',rec:1,t:'Count the SPARE CASH envelope',say:'Count the cash. Then add up the receipts.'},
   {id:'pay',kind:'pay',part:'3 Pay'},
   {id:'put',kind:'put',part:'3 Pay'},
-  {id:'done',kind:'end',act:'close',part:'Done',t:'All done ✓',say:'Put the drawer, the envelopes and the empty bag in the safe.'}]
+  {id:'done',kind:'end',act:'close',part:'Done',t:'All done ✓',say:'Put the drawer, the SPARE CASH envelope and the TODAY\'S CASH bag in the safe.'}]
 };
 var PARTS={close:3};
 function steps(){var L=FLOWS[S.f.mode];return L.filter(function(s){return !s.show||s.show()})}
@@ -375,19 +375,18 @@ function refillV(){var w=W(),bag=w.bag||0,need=w.spareNeed||0,x=Math.round(Math.
  return '<h2>Refill the SPARE CASH envelope</h2><p class="say">Put <b>'+m(x)+'</b> from the TODAY\'S CASH bag into the SPARE CASH envelope.</p>'+(x<need-0.01?'<p class="muted">That\'s all the bag has. The envelope will be filled on a busier night.</p>':'')+
  '<button class="btn" onclick="doAct(\'refill\',{amt:'+x+'})">I put in '+m(x)+'</button><button class="link" onclick="var v=prompt(\'How much did you put in?\');if(v!==null&&v!==\'\')doAct(\'refill\',{amt:v})">I put in a different amount</button>'}
 function putPlan(){var w=W(),bag=w.bag||0,rec=w.receipts||0,need=w.spareNeed||0,x=Math.round(Math.min(need,bag)*100)/100,rest=Math.round((bag-x)*100)/100;
- return {rec:rec,x:x,rest:rest,toSpare:rest>0&&rest<w.min,toTom:rest>=w.min}}
+ return {rec:rec,x:x,rest:rest}}
 function putV(){var p=putPlan(),w=W(),L=[];
  if(p.rec>0)L.push('Take the receipts (<b>'+m(p.rec)+'</b>) out of the SPARE CASH envelope. Put them in Joan\'s folder.');
  if(p.x>0)L.push('Put <b>'+m(p.x)+'</b> from the bag into the <b>SPARE CASH envelope</b>.');
- if(p.toSpare)L.push('Put the last <b>'+m(p.rest)+'</b> from the bag into the <b>SPARE CASH envelope</b> too.');
- if(p.toTom)L.push('Put the rest (<b>'+m(p.rest)+'</b>) in an envelope. Write <b>TOMORROW</b> on it and seal it.');
- if(!L.length)return '<h2>Put away</h2><div class="res okc">The bag is empty ✓</div><button class="btn" onclick="next()">Next</button>';
+ if(p.rest>0.004)L.push('Leave the last <b>'+m(p.rest)+'</b> in the TODAY\'S CASH bag. Zip it. It goes in the safe.');
+ if(!L.length)return '<h2>Put away</h2><div class="res okc">Nothing to put away ✓</div><button class="btn" onclick="next()">Next</button>';
  var h='<h2>Put away</h2><ol class="say" style="padding-left:22px">'+L.map(function(t){return '<li style="margin-bottom:10px">'+t+'</li>'}).join('')+'</ol>';
  h+='<button class="btn gbtn" onclick="putGo()">Done</button>';
- if(p.toTom&&rows().some(function(r){return r.today&&r.name!==S.me&&r.canGet!==null&&(r.canGet-Number(r.paid||0))>=w.min}))h+='<button class="link" onclick="S.x.ahead=1;draw()">Someone wants to be paid ahead?</button>';
+
  return h}
-function putGo(){var p=putPlan(),Q=[];if(p.rec>0)Q.push(['receipts',{}]);if(p.x>0)Q.push(['refill',{amt:p.x}]);if(p.toSpare)Q.push(['leftover',{}]);if(p.toTom)Q.push(['toTomorrow',{}]);
- (function go1(){var q=Q.shift();if(!q){next();return}call('wDo',[S.t,q[0],q[1]],go1,{state:!Q.length})})()}
+function putGo(){if(S.x.putting)return;S.x.putting=1;var p=putPlan(),Q=[];if(p.rec>0)Q.push(['receipts',{}]);if(p.x>0)Q.push(['refill',{amt:p.x}]);
+ (function go1(){var q=Q.shift();if(!q){S.x.putting=0;next();return}call('wDo',[S.t,q[0],q[1]],go1,{state:1,fail:function(){S.x.putting=0;draw()}})})()}
 function extraV(){var w=W(),bag=w.bag||0;
  if(bag<0.01)return '<h2>Bag is empty ✓</h2><button class="btn" onclick="next()">Next</button>';
  if(bag<w.min)return '<h2>A little left over</h2><p class="say">Put the last <b>'+m(bag)+'</b> from the bag into the <b>SPARE CASH envelope</b>.</p><button class="btn" onclick="doAct(\'leftover\')">I put it in</button>';
