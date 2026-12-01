@@ -172,9 +172,9 @@ var FLOWS={
   {id:'all',kind:'count',box:'ALL',t:'Count all the cash',say:'Take ALL the cash out of the safe, the drawer and every envelope. Count it together.'},
   {id:'drawer',kind:'info',t:'Fill the drawer',say:function(){var a=W().allCount||0;return a>=300?'Put exactly <b>$300</b> in the drawer.':'Put all <b>'+m(a)+'</b> in the drawer.'},btn:'Done'},
   {id:'spare',kind:'spareFirst',t:'Fill the SPARE CASH envelope'},
-  {id:'old',kind:'info',show:function(){return (S.x.old||0)>0},t:'Seal the rest',say:function(){return 'Put the <b>'+m(S.x.old)+'</b> that is left in an envelope. Write <b>OLD SAFE CASH</b>, today\'s date and your name on it. Put it in the safe. Don\'t spend it.'},btn:'Sealed'},
+  {id:'old',kind:'info',show:function(){return (S.x.old||0)>0},t:'Put the rest in the bag',say:function(){return 'Get a zipper bag (or envelope). Write <b>TODAY\'S CASH</b> on it. Put the <b>'+m(S.x.old)+'</b> that is left in it. It goes in the safe.'},btn:'Done'},
   {id:'rec',kind:'info',t:'Old store receipts',say:'Any old store receipts in the safe or the old petty cash envelope? Put them in <b>Joan\'s folder</b>. None? Just tap Done.',btn:'Done'},
-  {id:'done',kind:'end',t:'You\'re open ✓',say:'Put the drawer in the register. Get an empty zipper bag (or envelope) and write <b>TODAY\'S CASH</b> on it. Everything else goes in the safe.'}],
+  {id:'done',kind:'end',t:'You\'re open ✓',say:function(){return 'Put the drawer in the register.'+((S.x.old||0)>0?'':' Get a zipper bag (or envelope) and write <b>TODAY\'S CASH</b> on it.')+' Everything else goes in the safe.'}}],
  open:[
   {id:'ybag',kind:'count',box:'BAG',show:function(){return W().yUnfinished||W().bagHas},t:"Count the TODAY'S CASH bag",say:function(){return W().yUnfinished?"Yesterday's close wasn't finished. Count everything in the TODAY'S CASH bag.":"Count the cash left in the TODAY'S CASH bag from last night. Leave it in the bag."}},
   {id:'drawer',kind:'count',box:'DRAWER',t:'Count the drawer',say:'Take the drawer and the SPARE CASH envelope out of the safe. Count every bill and coin in the drawer.'},
