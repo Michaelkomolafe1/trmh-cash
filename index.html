@@ -72,7 +72,7 @@ function call(fn,args,ok,o){o=o||{};if(!o.quiet)busy(true);
   .catch(function(){clearTimeout(tm);if(--tries>0)return go1();fail('Slow or no connection. Check your internet and try again.')})};go1()}
 function out(){localStorage.removeItem('trmh_t');localStorage.removeItem('trmh_d3');S.t=null;S.d=null;S.f=null;S.v='home';draw()}
 function load(fresh,quiet,then){S.loadErr=0;call(fresh?'wRefresh':'wState',[S.t],function(d){setD(d);var a=document.activeElement;if(then)then();else if(!(quiet&&a&&a.tagName==='INPUT'))draw()},{quiet:!!quiet,fail:function(){S.loadErr=1;if(!S.d)draw()}})}
-function retryV(){return '<div class="card" style="text-align:center"><p class="say">Can\'t connect right now.</p><p class="muted">Check the wifi or your phone signal.</p><button class="btn" onclick="S.loadErr=0;NAMES?load(false):getNames()">Try again</button></div>'}
+function retryV(){return '<div class="card" style="text-align:center"><p class="say">Can\'t connect right now.</p><p class="muted">Check the wifi or your phone signal.</p><div class="card" style="text-align:left"><b>App still not working?</b><div class="say" style="margin-top:6px">Put all server cash in the <b>TODAY\'S CASH bag</b>. Don\'t pay anyone and don\'t do store runs until the app works. Then do it in the app.</div></div><button class="btn" onclick="S.loadErr=0;NAMES?load(false):getNames()">Try again</button></div>'}
 function getNames(){call('appNames',[],function(n){NAMES=n;draw()},{quiet:1,fail:function(){S.loadErr=1;draw()}})}
 function go(v){S.v=v;try{history.pushState({v:v},'')}catch(e){}window.scrollTo(0,0);draw()}
 function home(){S.v='home';S.f=null;S.c=null;try{history.pushState({v:'home'},'')}catch(e){}window.scrollTo(0,0);if(S.d&&S.d.w){draw();load(false,true)}else load(false,false)}
