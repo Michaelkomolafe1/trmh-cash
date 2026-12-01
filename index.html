@@ -150,7 +150,7 @@ function homeV(){
  h+=bigB('startFlow(\'take\')','🔁','Take over from another manager','Count before they leave',0);
  if(w.started&&!w.closed&&!(sug&&/close/.test(sug[0])))h+=bigB('startFlow(\'close\')','🌙','Close for the night','Closing checklist',0);
  if(w.started&&!w.opened&&!(sug&&/open/.test(sug[0])))h+=bigB('startFlow(\'open\')','🌅','Start the day','Morning checklist',0);
- if(w.undo)h+='<div class="card"><div class="row"><span>Your last entry: '+esc(({COUNT:'Count of ',MOVE:'Moved from ',STORE:'Store run',RECEIPTS:'Receipts out'})[w.undo.what]||'')+(w.undo.what==='STORE'||w.undo.what==='RECEIPTS'?'':esc(w.undo.box))+' '+m(w.undo.amt)+'</span><button class="hb" style="color:var(--b);border-color:var(--b)" onclick="undo(\''+w.undo.id+'\')">Undo</button></div><div class="sm">Typed it wrong? You can undo for 10 minutes.</div></div>';
+ if(false&&w.undo)h+='<div class="card"><div class="row"><span>Your last entry: '+esc(({COUNT:'Count of ',MOVE:'Moved from ',STORE:'Store run',RECEIPTS:'Receipts out'})[w.undo.what]||'')+(w.undo.what==='STORE'||w.undo.what==='RECEIPTS'?'':esc(w.undo.box))+' '+m(w.undo.amt)+'</span><button class="hb" style="color:var(--b);border-color:var(--b)" onclick="undo(\''+w.undo.id+'\')">Undo</button></div><div class="sm">Typed it wrong? You can undo for 10 minutes.</div></div>';
  if(w.owner)h+='<button class="btn btn2" onclick="S.x.mgr=0;draw()">Back to Today at a glance</button>';
  if(!standalone())h+='<button class="btn gbtn" onclick="inst()">📲 Put this app on my home screen</button>';
  h+='<p class="sm" style="text-align:center;margin-top:16px"><a href="#" onclick="load(true);return false">↻ Refresh</a></p>';
@@ -163,7 +163,7 @@ function billsHTML(withRec){var h='<div class="bills">';BILLS.forEach(function(b
  h+='</div><label>Coins (type the dollar amount, like 3.45)</label><input id="coins" inputmode="decimal" placeholder="0.00" oninput="sumB()">';
  if(withRec)h+='<label>Receipts in the envelope (add them up)</label><input id="recs" inputmode="decimal" placeholder="0.00" oninput="sumB()">';
  return h+'<div class="tot" id="tot">You counted $0.00</div>'}
-function sumB(){var t=0;BILLS.forEach(function(b){var v=parseInt(($('b'+b)||{}).value||'0',10);if(v>0)t+=v*b});['coins','recs'].forEach(function(i){var e=$(i);if(e){var v=parseFloat(e.value||'0');if(v>0)t+=v}});t=Math.round(t*100)/100;var e=$('tot');if(e)e.textContent='You counted '+m(t);return t}
+function sumB(){var t=0;BILLS.forEach(function(b){var v=parseInt(($('b'+b)||{}).value||'0',10);if(v>0)t+=v*b});['coins','recs'].forEach(function(i){var e=$(i);if(e){var v=parseFloat(e.value||'0');if(v>0)t+=v}});t=Math.round(t*100)/100;var e=$('tot');if(e)e.textContent=($('recs')?'Cash + receipts: ':'You counted ')+m(t);return t}
 
 /* ---------- CHECKLISTS ---------- */
 function S_(o){return o}
@@ -174,10 +174,10 @@ var FLOWS={
   {id:'spare',kind:'spareFirst',t:'Fill the SPARE CASH envelope'},
   {id:'old',kind:'info',show:function(){return (S.x.old||0)>0},t:'Seal the rest',say:function(){return 'Put the <b>'+m(S.x.old)+'</b> that is left in an envelope. Write <b>OLD SAFE CASH</b>, today\'s date and your name on it. Put it in the safe. Don\'t spend it.'},btn:'Sealed'},
   {id:'rec',kind:'info',t:'Old store receipts',say:'Any old store receipts in the safe or the old petty cash envelope? Put them in <b>Joan\'s folder</b>. None? Just tap Done.',btn:'Done'},
-  {id:'done',kind:'end',t:'You\'re open ✓',say:'Put the drawer in the register. Everything else goes in the safe.'}],
+  {id:'done',kind:'end',t:'You\'re open ✓',say:'Put the drawer in the register. Get an empty zipper bag (or envelope) and write <b>TODAY\'S CASH</b> on it. Everything else goes in the safe.'}],
  open:[
   {id:'ybag',kind:'count',box:'BAG',show:function(){return W().yUnfinished},t:"Count the TODAY'S CASH bag",say:"Yesterday's close wasn't finished. Count everything in the TODAY'S CASH bag."},
-  {id:'drawer',kind:'count',box:'DRAWER',t:'Count the drawer',say:'Count every bill and coin in the drawer. Type how many of each.'},
+  {id:'drawer',kind:'count',box:'DRAWER',t:'Count the drawer',say:'Take the drawer and the SPARE CASH envelope out of the safe. Count every bill and coin in the drawer.'},
   {id:'fix',kind:'fix',show:function(){return !!W().fix}},
   {id:'spare',kind:'count',box:'SPARE',rec:1,t:'Count the SPARE CASH envelope',say:'Count the cash in the SPARE CASH envelope. Then add up the receipts.'},
   {id:'tom',kind:'count',box:'TOMORROW',show:function(){return W().tomorrowHas},t:'Count the TOMORROW envelope',say:'Count the cash in the TOMORROW envelope. Leave it in the envelope.'},
@@ -192,7 +192,7 @@ var FLOWS={
  close:[
   {id:'collect',kind:'collect',part:'1 Collect'},
   {id:'bag',kind:'count',part:'1 Collect',box:'BAG',t:"Count the TODAY'S CASH bag",say:function(){return (W().tomorrowHas||S.x.tomDone?"First put ALL the cash from the <b>TOMORROW envelope</b> into the bag. ":'')+"Count everything in the TODAY'S CASH bag."}},
-  {id:'drawer',kind:'count',part:'2 Count',box:'DRAWER',t:'Count the drawer',say:'Count every bill and coin in the drawer.'},
+  {id:'drawer',kind:'count',part:'2 Count',box:'DRAWER',t:'Count the drawer',say:'Take the drawer out of the register. Count every bill and coin.'},
   {id:'fix',kind:'fix',part:'2 Count',show:function(){return !!W().fix}},
   {id:'spare',kind:'count',part:'2 Count',box:'SPARE',rec:1,t:'Count the SPARE CASH envelope',say:'Count the cash. Then add up the receipts.'},
   {id:'pay',kind:'pay',part:'3 Pay'},
@@ -219,7 +219,7 @@ function next(){var L=FLOWS[S.f.mode],i=-1;L.forEach(function(s,k){if(s.id===S.f
  draw();
  if(S.f.mode==='open'||S.f.mode==='close')call('wDo',[S.t,'step',{mode:S.f.mode,step:n.id}],function(){var a=document.activeElement;if(!(a&&a.tagName==='INPUT'))draw()},{quiet:1,state:1})}
 function head(st){var L=steps(),i=0;L.forEach(function(s,k){if(s.id===st.id)i=k});
- var p=st.part?'Part '+st.part.replace(/^(\d) /,'$1 of 3: ')+' · ':'';
+ var p='';
  return '<div class="step">'+(st.kind==='end'?'Last step':p+'Step '+(i+1)+' of '+L.length)+'</div>'}
 function sayOf(st){return typeof st.say==='function'?st.say():(st.say||'')}
 function flowV(){var st=curStep();
@@ -271,7 +271,7 @@ function saveCount2(st,t,c){
   c.res=r;window.scrollTo(0,0);draw()},{state:1})}
 function spareFirstV(){var a=W().allCount||0,left=Math.max(0,Math.round((a-300)*100)/100);
  if(left<=0)return '<h2>Fill the SPARE CASH envelope</h2><p class="say">There is no cash left for the SPARE CASH envelope today. That\'s OK.</p><button class="btn" onclick="saveFirst(0)">OK</button>';
- return '<h2>Fill the SPARE CASH envelope</h2><p class="say">From what\'s left, put up to <b>$200</b> in the SPARE CASH envelope. How much did you put in?</p><input id="amt" inputmode="decimal" placeholder="'+Math.min(200,left)+'" data-focus><button class="btn" onclick="saveFirst($(\'amt\').value)">Save</button>'}
+ return '<h2>Fill the SPARE CASH envelope</h2><p class="say">From what\'s left, put <b>'+m(Math.min(200,left))+'</b> in an envelope. Write <b>SPARE CASH</b> on it. Then tap Save.</p><input id="amt" inputmode="decimal" value="'+Math.min(200,left)+'" data-focus><button class="btn" onclick="saveFirst($(\'amt\').value)">Save</button>'}
 function saveFirst(v){if(v===''){toast('Type how much you put in',true);return}call('wDo',[S.t,'first',{spare:v}],function(r){S.x.old=r.old;next()},{state:1})}
 function fixV(){var f=W().fix;if(!f)return '<p class="muted">Nothing to fix.</p><button class="btn" onclick="next()">Next</button>';
  var h='<h2>Make the drawer $300</h2>';
@@ -404,11 +404,11 @@ function storeOpen(){try{var k=JSON.parse(localStorage.getItem('trmh_store')||'n
 function startStore(back){S.f=null;var k=null;try{k=JSON.parse(localStorage.getItem('trmh_store')||'null')}catch(e){}S.x.st=k&&k.me===S.me?k:{s:1};if(back&&S.x.st.s===3)S.x.st.s=4;go('store')}
 function saveStore(){if(S.x.st&&S.x.st.s>=3){var k=S.x.st;k.me=S.me;localStorage.setItem('trmh_store',JSON.stringify(k))}else localStorage.removeItem('trmh_store')}
 function storeV(){var st=S.x.st||(S.x.st={s:1}),h='<button class="back" onclick="home()">‹ Back</button>';
- if(st.s===1)return h+'<div class="step">Step 1 of 3</div><h2>Store run</h2><label>What are you buying?</label><input id="what" style="font-size:18px" placeholder="Eggs and milk, Kroger" data-focus><label>How much cash do you need?</label><input id="amt" inputmode="decimal" placeholder="40.00"><button class="btn" onclick="storeCheck()">Next</button>'+stuck();
+ if(st.s===1)return h+'<div class="step">Step 1 of 4</div><h2>Store run</h2><label>What are you buying?</label><input id="what" style="font-size:18px" placeholder="Eggs and milk, Kroger" data-focus><label>How much cash do you need?</label><input id="amt" inputmode="decimal" placeholder="40.00"><button class="btn" onclick="storeCheck()">Next</button>'+stuck();
  if(st.s===2){if(!st.from)return h+'<h2>Not enough cash</h2><div class="res bad">There isn\'t enough restaurant cash.</div><p class="say">Don\'t buy it. It has been reported.</p><button class="btn" onclick="home()">OK</button>';
-  return h+'<div class="step">Step 2 of 3</div><h2>Take the cash</h2><p class="say">Take <b>'+m(st.amt)+'</b> from '+(st.from==='SPARE'?'the <b>SPARE CASH envelope</b>':"the <b>TODAY'S CASH bag</b> (the envelope is low)")+'.</p><button class="btn gbtn" onclick="storeTake()">I took '+m(st.amt)+'</button>'+stuck()}
- if(st.s===3)return h+'<div class="step">Step 3 of 3</div><h2>Go buy it</h2><p class="say">'+esc(st.what)+'. Keep the receipt. When you\'re back, tap below.</p><button class="btn" onclick="S.x.st.s=4;saveStore();draw()">I\'m back with the receipt</button>'+stuck();
- return h+'<div class="step">Step 3 of 3</div><h2>Save the receipt</h2><label>How much did you spend? (receipt total)</label><input id="amt" inputmode="decimal" value="" placeholder="'+st.amt+'" data-focus>'+
+  return h+'<div class="step">Step 2 of 4</div><h2>Take the cash</h2><p class="say">Take <b>'+m(st.amt)+'</b> from '+(st.from==='SPARE'?'the <b>SPARE CASH envelope</b>':"the <b>TODAY'S CASH bag</b> (the envelope is low)")+'.</p><button class="btn gbtn" onclick="storeTake()">I took '+m(st.amt)+'</button>'+stuck()}
+ if(st.s===3)return h+'<div class="step">Step 3 of 4</div><h2>Go buy it</h2><p class="say">'+esc(st.what)+'. Keep the receipt. When you\'re back, tap below.</p><button class="btn" onclick="S.x.st.s=4;saveStore();draw()">I\'m back with the receipt</button>'+stuck();
+ return h+'<div class="step">Step 4 of 4</div><h2>Save the receipt</h2><label>How much did you spend? (receipt total)</label><input id="amt" inputmode="decimal" value="" placeholder="'+st.amt+'" data-focus>'+
   '<p class="say">You took '+m(st.amt)+'. Put the change back in '+(st.from==='SPARE'?'the SPARE CASH envelope':"the TODAY'S CASH bag")+'.</p>'+
   '<button class="btn btn2" onclick="openME()">📸 Open MarginEdge</button>'+
   '<label class="chk"><input type="checkbox" id="c1"> I took a photo in MarginEdge and put the paper receipt in the SPARE CASH envelope</label>'+
