@@ -297,7 +297,7 @@ function endV(st){
 /* ---------- COLLECT ---------- */
 function wk(d){try{return new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'})}catch(e){return d}}
 function collectCard(r,inClose){var self=r.name===S.me,amt=r.got!==null?r.stillOwes:r.owes,canSelf=true;
- var h='<div class="card" style="'+(r.clockedOut?'border:2px solid var(--r)':'')+'"><div class="row"><span class="pn">'+esc(r.name)+'</span><span class="v">'+m(amt)+'</span></div>';
+ var h='<div class="card" style="'+(r.clockedOut?'border:2px solid var(--r)':'')+'"><div class="row"><span class="pn">'+esc(r.name)+'</span><span class="v">'+md(amt)+'</span></div>';
  if(!r.today)h+='<div class="sm">Still owes from '+esc(wk(r.day))+'</div>';
  if(r.clockedOut)h+='<div class="chip bad">Clocked out '+esc(r.clockedOut)+': collect now</div>';
  if(r.notReady)h+='<div class="chip mid">Square report not ready. Collect when it is.</div>';
@@ -307,7 +307,7 @@ function collectCard(r,inClose){var self=r.name===S.me,amt=r.got!==null?r.stillO
  return h+'</div>'}
 function sortC(L){return L.sort(function(a,b){return (b.clockedOut?1:0)-(a.clockedOut?1:0)||(b.today?1:0)-(a.today?1:0)})}
 function collectV(){S.f=null;var L=sortC(needCollect(false));
- var h='<button class="back" onclick="home()">‹ Back</button><h2>Collect cash from a server</h2><p class="say">When a server leaves, they hand you the cash their shift report says they owe. It goes in the <b>TODAY\'S CASH bag</b>.</p>';
+ var h='<button class="back" onclick="home()">‹ Back</button><h2>Collect cash from a server</h2><p class="say">When a server leaves, they hand you what the app says they owe (whole dollars, no coins). It goes in the <b>TODAY\'S CASH bag</b>.</p>';
  if(!L.length)h+='<div class="card muted">Nobody owes the house cash right now. ↻ <a href="#" onclick="load(true);return false">Check Square again</a></div>';
  L.forEach(function(r){h+=collectCard(r,false)});
  var done=rows().filter(function(r){return r.today&&r.owes>0&&!r.needCollect});
@@ -324,7 +324,7 @@ function oneV(){var r=rows().filter(function(x){return x.key===S.x.key})[0];if(!
    (c.short&&c.pid?whyV('SERVER',-1,c.pid):'')+
    '<p class="say">Put the cash in the <b>TODAY\'S CASH bag</b>.</p><button class="btn" onclick="S.x.cres=null;S.x.okd=0;S.v=S.x.ret;load(false)">Done</button>';
   return h}
- h+='<h2>Collect from '+esc(first(r.name))+'</h2><p class="say">Square says <b>'+esc(first(r.name))+'</b> owes <b>'+m(amt)+'</b>.<br>Count what they give you.</p>';
+ h+='<h2>Collect from '+esc(first(r.name))+'</h2><p class="say"><b>'+esc(first(r.name))+'</b> owes <b>'+md(amt)+'</b>.<br>Count what they give you.</p><p class="muted">Rounded to the dollar. Their shift report may show cents: that\'s OK.</p>';
  if(S.x.try===2)h+='<div class="res mid">That\'s '+(S.x.over?m(S.x.over)+' more':m(S.x.short)+' less')+' than Square says. Count it one more time.</div>';
  h+='<label>How much did they give you?</label><input id="amt" inputmode="decimal" placeholder="0.00" data-focus><button class="btn gbtn" onclick="saveCollect()">Save</button>';
  h+='<button class="link" onclick="wrongAmt()">Square\'s amount looks wrong</button>';
