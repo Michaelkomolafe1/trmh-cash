@@ -409,7 +409,7 @@ function storeOpen(){try{var k=JSON.parse(localStorage.getItem('trmh_store')||'n
 function startStore(back){S.f=null;var k=null;try{k=JSON.parse(localStorage.getItem('trmh_store')||'null')}catch(e){}S.x.st=k&&k.me===S.me?k:{s:1};if(back&&S.x.st.s===3)S.x.st.s=4;go('store')}
 function saveStore(){if(S.x.st&&S.x.st.s>=3){var k=S.x.st;k.me=S.me;localStorage.setItem('trmh_store',JSON.stringify(k))}else localStorage.removeItem('trmh_store')}
 function storeV(){var st=S.x.st||(S.x.st={s:1}),h='<button class="back" onclick="home()">‹ Back</button>';
- if(st.s===1)return h+'<div class="step">Step 1 of 4</div><h2>Store run</h2><label>What are you buying?</label><input id="what" style="font-size:18px" placeholder="Eggs and milk, Kroger" data-focus><label>How much cash do you need?</label><input id="amt" inputmode="decimal" placeholder="40.00"><button class="btn" onclick="storeCheck()">Next</button>'+stuck();
+ if(st.s===1)return h+'<div class="step">Step 1 of 4</div><h2>Store run</h2><label>What are you buying?</label><input id="what" style="font-size:18px" placeholder="Eggs and milk, Kroger" data-focus><label>About how much will it cost?</label><p class="sm" style="margin:2px 0 6px">You must guess before you go. Round up (about $35 → type 40). You fix it with the receipt when you get back.</p><input id="amt" inputmode="decimal" placeholder="40"><button class="btn" onclick="storeCheck()">Next</button>'+stuck();
  if(st.s===2){if(!st.from)return h+'<h2>Not enough cash</h2><div class="res bad">There isn\'t enough restaurant cash.</div><p class="say">Don\'t buy it. It has been reported.</p><button class="btn" onclick="home()">OK</button>';
   return h+'<div class="step">Step 2 of 4</div><h2>Take the cash</h2><p class="say">Take <b>'+m(st.amt)+'</b> from the <b>SAFE CASH bag</b>.</p><button class="btn gbtn" onclick="storeTake()">I took '+m(st.amt)+'</button>'+stuck()}
  if(st.s===3)return h+'<div class="step">Step 3 of 4</div><h2>Go buy it</h2><p class="say">'+esc(st.what)+'. Keep the receipt. When you\'re back, tap below.</p><button class="btn" onclick="S.x.st.s=4;saveStore();draw()">I\'m back with the receipt</button>'+stuck();
@@ -419,7 +419,7 @@ function storeV(){var st=S.x.st||(S.x.st={s:1}),h='<button class="back" onclick=
   '<label class="chk"><input type="checkbox" id="c1"> I took a photo in MarginEdge and put the paper receipt in the SAFE CASH bag</label>'+
   '<button class="btn gbtn" onclick="storeSave()">Save</button>'+stuck()}
 function storeTake(){var st=S.x.st;call('wDo',[S.t,'storeTake',{amt:st.amt,what:st.what}],function(r){if(r.none){st.from=null;draw();return}st.id=r.id;st.from=r.from;st.s=3;saveStore();draw()},{state:1})}
-function storeCheck(){var a=$('amt').value,w=$('what').value.trim();if(!w){toast('Write what you are buying',true);return}if(!a){toast('Type how much',true);return}
+function storeCheck(){var a=$('amt').value,w=$('what').value.trim();if(!w){toast('Write what you are buying',true);return}if(!a||!(Number(a)>0)){toast('Guess how much first. Round up. You can\'t go without a number.',true);$('amt').focus();return}
  call('wDo',[S.t,'storeCheck',{amt:a}],function(r){S.x.st={s:2,amt:Number(a),what:w,from:r.from};draw()})}
 function storeSave(){var st=S.x.st,a=$('amt').value;if(a===''){toast('Type the receipt total',true);return}if(!$('c1').checked){toast('Check the box first',true);return}
  call('wDo',[S.t,'storeDone',{id:st.id,amt:a,me:1,paper:1}],function(){toast('Saved ✓');S.x.st=null;localStorage.removeItem('trmh_store');home()},{state:1})}
