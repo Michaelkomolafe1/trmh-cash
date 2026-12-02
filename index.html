@@ -531,6 +531,15 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
+var APPV='202612020319',lastChk=0;
+function busyTyping(){var a=document.activeElement;return a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA')}
+function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
+ fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
+  if(m2&&m2[1]!==APPV&&m2[1]!=='__APPV__'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
+ if(!S.f&&!busyTyping()&&S.v==='home')load(false,true)}
+document.addEventListener('visibilitychange',function(){if(!document.hidden){lastChk=0;autoFresh()}});
+window.addEventListener('focus',function(){autoFresh()});
+setInterval(autoFresh,120000);
 getNames();
 draw();
 if(S.t&&S.d)load(false,true);
