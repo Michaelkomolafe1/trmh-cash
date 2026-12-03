@@ -46,9 +46,31 @@ h2{font-size:23px;margin:4px 0 8px}.say{font-size:19px;margin:0 0 6px}
 .gox .other{margin-top:22px;background:none;border:0;color:var(--mut);font-size:16px;text-decoration:underline}
 details.more{margin-top:10px}details.more summary{color:var(--mut);font-size:16px;padding:6px 0;text-decoration:underline}
 .chk{display:flex;gap:12px;align-items:center;font-size:18px;padding:12px;border:2px solid #d9d2c8;border-radius:12px;margin-top:10px}.chk input{width:28px;height:28px;-webkit-appearance:checkbox;appearance:auto}
+
+/* polish */
+.stick{position:sticky;bottom:0;background:var(--bg);padding:8px 0 calc(8px + env(safe-area-inset-bottom));margin:0 -2px;box-shadow:0 -8px 14px -10px #0003;z-index:3}.stick .tot{margin-top:4px}.stick .btn{margin-top:8px}
+header{background:linear-gradient(135deg,#3B2A1A,#5a3f26);box-shadow:0 2px 10px #0002}.logo{font-size:22px}
+header h1{letter-spacing:.01em}
+.fade{animation:fd .18s ease-out}@keyframes fd{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.btn,.big,.gox .go{transition:transform .08s ease,box-shadow .15s ease,filter .15s;box-shadow:0 2px 6px #0000001a}
+.btn:active,.big:active,.gox .go:active{transform:scale(.98);filter:brightness(.95)}
+.btn:disabled{box-shadow:none}
+.btn:focus-visible,.big:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #E0A93B;outline-offset:2px}
+.big{border:1px solid #00000008}.big:active{background:#fbf8f4}
+.card{border:1px solid #0000000a}
+.prog{height:6px;background:#e7dfd4;border-radius:6px;overflow:hidden;margin:2px 0 8px}.prog i{display:block;height:100%;background:linear-gradient(90deg,#2E7D32,#4CAF50);border-radius:6px;transition:width .3s}
+.pcard{border-left:6px solid #cfc6ba}.st-owes{border-left-color:var(--o)}.st-gets{border-left-color:var(--g)}.st-even{border-left-color:#9e958a}.st-block{border-left-color:var(--r);background:#fffafa}
+.pcard.gone{box-shadow:0 0 0 2px var(--r) inset,0 1px 3px #0001}
+.pill{border-radius:20px;padding:4px 12px;font-weight:800;font-size:16px;white-space:nowrap}.p-owes{background:var(--ol);color:var(--o)}.p-gets{background:var(--gl);color:var(--g)}.p-even{background:#eee9e2;color:#6b625a}
+.donebox{margin-top:16px;padding:12px;border-radius:14px;background:var(--gl)}.dchip{display:inline-block;background:#fff;color:var(--g);font-weight:700;border-radius:20px;padding:4px 10px;margin:6px 6px 0 0;font-size:14px}
+#toast{box-shadow:0 6px 20px #0003;font-size:16px}#toast.in{animation:tin .22s ease-out}@keyframes tin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+#busy{backdrop-filter:blur(2px)}#busy div{display:flex;align-items:center;gap:10px;box-shadow:0 8px 30px #0003}
+.spin{width:18px;height:18px;border:3px solid #e2d9cc;border-top-color:var(--b);border-radius:50%;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.res{box-shadow:inset 0 0 0 1px #00000008}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<header><h1 id="ttl">TRMH Cash</h1><small id="who"></small><button class="hb" id="hbtn" style="display:none"></button></header>
-<main id="app"></main><div id="toast"></div><div id="busy"><div>Working…</div></div>
+<header><span class="logo">🍯</span><h1 id="ttl">TRMH Cash</h1><small id="who"></small><button class="hb" id="hbtn" style="display:none"></button></header>
+<main id="app"></main><div id="toast"></div><div id="busy"><div><span class="spin"></span>Working…</div></div>
 <script>
 var NAMES=null,OWNERS=['Michael Komolafe','JOAN OLUBUNMI EMELI-KOMOLAFE'];
 var BOX={DRAWER:'the drawer',SPARE:'the SAFE CASH bag',TOMORROW:'the SAFE CASH bag',BAG:"the SAFE CASH bag",ALL:'all the cash',ENV:"today's envelope"};
@@ -61,18 +83,18 @@ function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){retur
 function m(x){return '$'+Number(x||0).toFixed(2)}
 function md(x){x=Number(x||0);return x===Math.floor(x)?'$'+x:m(x)}
 function first(n){return String(n||'').split(' ')[0]}
-function toast(t,bad){var e=$('toast');e.textContent=t;e.style.background=bad?'#B3261E':'#2E7D32';e.style.display='block';clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none'},bad?5500:2600)}
+function toast(t,bad){var e=$('toast');e.textContent=(bad?'⚠  ':'')+t;e.style.background=bad?'#B3261E':'#2E7D32';e.classList.remove('in');void e.offsetWidth;e.style.display='block';e.classList.add('in');clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none'},bad?5500:2600)}
 function busy(on){$('busy').style.display=on?'flex':'none'}
 function call(fn,args,ok,o){o=o||{};if(!o.quiet)busy(true);
  var rd=/^(wState|wRefresh|appNames|appLogin)$/.test(fn),tries=rd?3:2,rid=rd?'':(Date.now().toString(36)+Math.random().toString(36).slice(2,8));
  var fail=function(e){busy(false);if(o.quiet){if(o.fail)o.fail(String(e&&e.message||e));return}var msg=String(e&&e.message||e);if(msg.indexOf('SIGNIN')>=0){out();toast('Please sign in again',true);return}toast(msg.replace(/^Error:\s*/,''),true);if(o.fail)o.fail(msg)};
  var go1=function(){var ac=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ac)ac.abort()},fn==='wRefresh'?45000:30000);
   fetch(window.API,{method:'POST',redirect:'follow',credentials:'omit',signal:ac?ac.signal:undefined,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args,state:!!o.state,rid:rid})})
-  .then(function(r){return r.json()}).then(function(j){clearTimeout(tm);if(j.ok){busy(false);if(j.d)setD(j.d);ok(j.r,j.d)}else fail(j.err)})
+  .then(function(r){return r.json()}).then(function(j){clearTimeout(tm);if(j.ok){busy(false);if(j.d)setD(j.d);ok(j.r,j.d)}else if(/Still saving/.test(j.err||'')&&(o.waits=(o.waits||0)+1)<=6){setTimeout(go1,10000)}else fail(j.err)})
   .catch(function(){clearTimeout(tm);if(--tries>0)return go1();fail('Slow or no connection. Check your internet and try again.')})};go1()}
 function out(){localStorage.removeItem('trmh_t');localStorage.removeItem('trmh_d3');S.t=null;S.d=null;S.f=null;S.v='home';draw()}
 function load(fresh,quiet,then){S.loadErr=0;call(fresh?'wRefresh':'wState',[S.t],function(d){setD(d);var a=document.activeElement;if(then)then();else if(!(quiet&&a&&a.tagName==='INPUT'))draw()},{quiet:!!quiet,fail:function(){S.loadErr=1;if(!S.d)draw()}})}
-function retryV(){return '<div class="card" style="text-align:center"><p class="say">Can\'t connect right now.</p><p class="muted">Check the wifi or your phone signal.</p><div class="card" style="text-align:left"><b>App still not working?</b><div class="say" style="margin-top:6px">Put all server cash in the <b>SAFE CASH bag</b>. Don\'t pay anyone and don\'t do store runs until the app works. Then do it in the app.</div></div><button class="btn" onclick="S.loadErr=0;NAMES?load(false):getNames()">Try again</button></div>'}
+function retryV(){return '<div class="card" style="text-align:center"><p class="say">Can\'t connect right now.</p><p class="muted">Check the wifi or your phone signal.</p><div class="card" style="text-align:left"><b>App still not working?</b><div class="say" style="margin-top:6px">Put all server cash in <b>today\'s envelope</b>. Don\'t pay anyone and don\'t do store runs until the app works. Then do it in the app.</div></div><button class="btn" onclick="S.loadErr=0;NAMES?load(false):getNames()">Try again</button></div>'}
 function getNames(){call('appNames',[],function(n){NAMES=n;draw()},{quiet:1,fail:function(){S.loadErr=1;draw()}})}
 function go(v){S.v=v;try{history.pushState({v:v},'')}catch(e){}window.scrollTo(0,0);draw()}
 function home(){S.v='home';S.f=null;S.c=null;S.x.freshKey=null;try{history.pushState({v:'home'},'')}catch(e){}window.scrollTo(0,0);if(S.d&&S.d.w){draw();load(false,true)}else load(false,false)}
@@ -85,7 +107,8 @@ function draw(){
  if(S.f){hb.textContent='Exit';hb.onclick=function(){if(confirm('Leave this checklist? You can come back to it.'))home()}}else{hb.textContent='Sign out';hb.onclick=function(){if(confirm('Sign out?'))out()}}
  if(!S.d||!S.d.w){if(S.loadErr){a.innerHTML=retryV();return}a.innerHTML='<p class="muted">Loading…</p>';if(!S.loading){S.loading=1;load(false,false,function(){S.loading=0;draw()})}return}
  var V={home:homeV,flow:flowV,collect:collectV,one:oneV,store:storeV,owner:ownerV,fixp:fixpV,payone:payoneV};
- a.innerHTML=(V[S.v]||homeV)();
+ var gq=(S.x.gotQ||[]).filter(function(q){return !q.done})[0];
+ a.innerHTML=gq?gotFull(gq):(V[S.v]||homeV)();a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade');
  var f=a.querySelector('[data-focus]');if(f)setTimeout(function(){f.focus()},60);
 }
 function login(){
@@ -106,7 +129,8 @@ function openME(){if(isIOS())location.href='https://app.marginedge.com';
 function isOwner(){return OWNERS.indexOf(S.me)>=0}
 function rows(){return S.d.rows||[]}
 function needCollect(today){return rows().filter(function(r){return r.needCollect&&(!today||r.today)&&!r.left})}
-function blocking(){return rows().filter(function(r){return r.needCollect&&r.today&&!r.left&&!r.notReady})}
+function outList(){return rows().filter(function(r){return r.today&&r.handled&&!r.out})}
+function blocking(){return outList().filter(function(r){return !r.notReady})}
 function bigB(fn,i,t,s,n,cls){return '<button class="big '+(cls||'')+'" onclick="'+fn+'"><span class="i">'+i+'</span><span>'+t+'<span class="s">'+s+'</span></span>'+(n?'<span class="n">'+n+'</span>':'')+'</button>'}
 function stuck(){return '<button class="link" onclick="stuckGo()">I\'m stuck</button>'}
 function stuckGo(){var n=prompt('What happened? (you can leave this empty)');if(n===null)return;var where=S.f?S.f.mode+' / '+curStep().id:S.v;
@@ -120,13 +144,21 @@ function nextJob(){var w=W();if(!w||w.closed===undefined)return null;
  if(cf&&!w.closed)return {k:'close-resume',ic:'🌙',t:'Finish closing',sub:(w.flow.close.by===S.me?'You':first(w.flow.close.by))+' started closing. Pick up where it stopped.',b:'Keep closing',fn:"startFlow('close')"};
  if(!w.started)return {k:'first',ic:'🌅',t:hello(),b:'Start',fn:"startFlow('first')",plain:1};
  if(!w.opened&&!w.closed&&w.hourNow<w.closeH-1){var lt=w.hourNow>=w.openH+1;return {k:'open',ic:'🌅',t:hello(),b:'Start',fn:"startFlow('open')",plain:1,late:lt,tag:lt?'Late: should be done by '+(w.openH+1>12?w.openH-11+' PM':w.openH+1+' AM'):''}}
- var out=needCollect(false).filter(function(r){return r.clockedOut&&r.name!==S.me});
- if(!w.closed&&out.length){var r=out[0];return {k:'co-'+r.key,ic:'💵',t:'Collect from '+first(r.name),sub:first(r.name)+' clocked out at '+r.clockedOut+'. Square says they owe '+m(r.got!==null?r.stillOwes:r.owes)+'.',b:'Collect now',fn:"S.x.key='"+r.key+"';S.x.solo=0;S.x.try=1;S.x.cres=null;S.x.ret='collect';go('one')",late:1}}
- var po=owedToday().filter(function(r){return r.clockedOut&&r.payNow>=w.min&&r.name!==S.me});
- if(!w.closed&&po.length){var p0=po[0];return {k:'po-'+p0.key,ic:'💵',t:'Pay '+first(p0.name),sub:first(p0.name)+' clocked out at '+p0.clockedOut+'. The house owes them '+md(Math.round((p0.owed-Number(p0.paid||0))*100)/100)+'.',b:'Pay now',fn:"go('collect')"}}
+ var out=outList().filter(function(r){return r.clockedOut&&r.name!==S.me&&!r.notReady});
+ if(!w.closed&&out.length){var r=out[0];return {k:'co-'+r.key,ic:'🧾',t:'Check out '+first(r.name),sub:first(r.name)+' clocked out at '+r.clockedOut+'.',b:'Check out',fn:"S.x.focus='"+r.key+"';go('collect')",late:(r.outMin||0)>20}}
  if(w.safe&&w.opened&&!w.closed&&w.sealedN>0)return {k:'safe',ic:'🔐',t:'Count the safe',sub:w.sealedN+' sealed envelope'+(w.sealedN>1?'s':'')+' to count.',b:'Start',fn:"startFlow('safe')"};
  if(!w.closed&&w.hourNow>=w.closeH-1)return {k:'close',ic:'🌙',t:'Close for the night',sub:'Closing checklist ('+w.closeLabel+' close). It tells you every step.',b:'Start closing',fn:"startFlow('close')",late:w.hourNow>=w.closeH+1};
  return null}
+function onceV(){var L=(W().once||[]),h=gotPrompts();L.forEach(function(x){h+='<div class="card" style="border:2px solid var(--g,#2E7D32)"><b>Approved ✓</b><p class="say" style="margin:6px 0">Give <b>'+esc(x.to)+'</b> <b>'+md(x.amt)+'</b>.<br>For: '+esc(x.why)+'. No receipt needed.</p>'+
+ (x.env?'<button class="btn gbtn" onclick="oncePay(\''+x.id+'\',\'ENV\')">I gave '+esc(first(x.to))+' '+md(x.amt)+' from today\'s envelope</button>':'')+
+ (x.bag?'<button class="btn '+(x.env?'btn2':'gbtn')+'" onclick="oncePay(\''+x.id+'\',\'BAG\')">I gave '+esc(first(x.to))+' '+md(x.amt)+' from the safe</button>':'')+
+ (x.notHolder?'<div class="chip mid">'+esc(first(W().holder||''))+' has today\'s envelope. Take over first to pay from it.</div>':'')+(!x.env&&!x.bag&&!x.notHolder?'<div class="chip mid">Not enough cash yet. The button shows up when there is '+md(x.amt)+'.</div>':'')+'</div>'});return h}
+function oncePay(id,src){var x=(W().once||[]).filter(function(y){return y.id===id})[0];if(!x||!confirm('Give '+x.to+' '+md(x.amt)+' now?'))return;
+ call('wDo',[S.t,'oncePay',{id:id,src:src}],function(r){S.x.gotQ=S.x.gotQ||[];S.x.gotQ.push({id:r&&r.id,name:x.to,amt:x.amt});toast('Saved ✓');draw()},{state:1})}
+function noticesV(){var w=W(),N=w.notices||[],O=w.oldOpen||[],h='';
+ if(N.length)h+='<div class="card"><b>🔔 Notices (last 7 days)</b>'+N.slice(0,12).map(function(n){return '<div class="row" style="align-items:flex-start;border-top:1px solid #0001;padding-top:6px;margin-top:6px"><span class="sm" style="flex:none;width:92px">'+esc(n.at)+'</span><span style="flex:1;font-size:15px'+(n.prob?';color:var(--r)':'')+'">'+esc(n.msg)+'</span></div>'}).join('')+'</div>';
+ if(O.length)h+='<div class="card"><b>Old open checks in Square</b><div class="sm">Not paid and never closed. Void or comp them in Square.</div>'+O.map(function(o){return '<div class="row"><span>'+esc(o.t)+' · '+esc(first(o.who))+' · '+esc(o.day)+'</span><span class="v">'+m(o.amt)+'</span></div>'}).join('')+'</div>';
+ return h}
 function hello(){var h=W().hourNow||12;return (h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', '+first(S.me)}
 function goV(j){return '<div class="gox'+(j.late?' urgent':'')+'">'+(j.plain?'':'<div class="hi">'+esc(hello())+'</div>')+'<div class="ic">'+j.ic+'</div>'+(j.tag?'<div class="tag">'+esc(j.tag)+'</div>':'')+
  '<h1>'+esc(j.t)+'</h1>'+(j.sub?'<p class="sub">'+esc(j.sub)+'</p>':'<div style="height:18px"></div>')+'<button class="go" onclick="'+j.fn+'">'+esc(j.b)+' ▶</button>'+
@@ -136,20 +168,21 @@ function goV(j){return '<div class="gox'+(j.late?' urgent':'')+'">'+(j.plain?'':
 function homeV(){
  var w=W(),h='';
  if(w.owner&&!S.x.mgr)return ownerV();
- var j=nextJob();if(j&&S.x.skip!==j.k)return goV(j);
+ var j=nextJob();if(j&&S.x.skip!==j.k)return onceV()+goV(j);
+ h+=onceV();
  var wait=needCollect(false).length;
  if(w.closed)h+='<div class="res okc">All done for today ✓<div class="sm">Closed by '+esc(first(w.closed.by))+' at '+esc(w.closed.at)+'</div></div>';
  var sug=null;
  if(!w.started)sug=['startFlow(\'first\')','🌅','Start the day','First time: count all the cash'];
  else if(!w.opened)sug=['startFlow(\'open\')','🌅','Start the day','Morning checklist: 2 to 3 counts',w.hourNow>=11];
  else if(!w.closed&&w.hourNow>=w.closeH-1)sug=['startFlow(\'close\')','🌙','Close for the night','Closing checklist ('+w.closeLabel+' close)'];
- else if(!w.closed&&wait)sug=['go(\'collect\')','💵','Collect cash from a server',wait+' waiting'];
+ else if(!w.closed&&outList().filter(function(r){return r.clockedOut}).length)sug=['go(\'collect\')','🧾','Check out a server or bartender','Someone clocked out'];
  if(sug){h+='<p class="muted" style="margin:6px 0">Do this now:</p>'+bigB(sug[0],sug[1],sug[2],sug[3],0,'sug'+(sug[4]?' late':''))}
- else if(!w.closed)h+='<div class="card"><b>You\'re open ✓</b><div class="muted">When a server leaves: <b>Collect cash</b>. Buying something: <b>Store run</b>. '+esc(w.closeLabel)+': <b>Close for the night</b>.</div></div>';
+ else if(!w.closed)h+='<div class="card"><b>You\'re open ✓</b><div class="muted">When anyone leaves: <b>Check out</b>. Buying something: <b>Store run</b>. '+esc(w.closeLabel)+': <b>Close for the night</b>.</div></div>';
  h+='<p class="muted" style="margin:14px 0 6px">Something else:</p>';
  if(w.started&&!w.opened)h+=''; else if(!w.started)h+='';
- h+=bigB('go(\'collect\')','💵','Collect cash from a server','When a server leaves',wait);
- h+=bigB('startStore()','🛒','Store run','Buying something for the restaurant',0);
+ h+=bigB('go(\'collect\')','🧾','Check out a server or bartender','When anyone leaves',outList().length);
+ if(w.safe)h+=bigB('startStore()','🛒','Store run','Buying something for the restaurant',0);
  h+=bigB('startFlow(\'bar\')','🍸','New bartender','Count the drawer with them',0);
  if(w.safe)h+=bigB('startFlow(\'safe\')','🔐','Count the safe','Sealed envelopes and older tips',w.sealedN||0);
  h+=bigB('startFlow(\'take\')','🔁','Take over from another manager','Count today\'s envelope with them',0);
@@ -167,7 +200,7 @@ var BILLS=[100,50,20,10,5,1];
 function billsHTML(withRec){var h='<div class="bills">';BILLS.forEach(function(b){h+='<div><b>$'+b+' bills</b><input id="b'+b+'" inputmode="numeric" pattern="[0-9]*" placeholder="how many" oninput="sumB()"></div>'});
  h+='</div><label>Coins (type the dollar amount, like 3.45)</label><input id="coins" inputmode="decimal" placeholder="0.00" oninput="sumB()">';
  if(withRec)h+='<label>Store receipts in the bag (add them up)</label><input id="recs" inputmode="decimal" placeholder="0.00" oninput="sumB()">';
- return h+'<div class="tot" id="tot">You counted $0.00</div>'}
+ return h}
 function sumB(){var t=0;BILLS.forEach(function(b){var v=parseInt(($('b'+b)||{}).value||'0',10);if(v>0)t+=v*b});['coins','recs'].forEach(function(i){var e=$(i);if(e){var v=parseFloat(e.value||'0');if(v>0)t+=v}});t=Math.round(t*100)/100;var e=$('tot');if(e)e.textContent=($('recs')?'Cash + receipts: ':'You counted ')+m(t);return t}
 
 /* ---------- CHECKLISTS ---------- */
@@ -177,36 +210,38 @@ var FLOWS={
   {id:'all',kind:'count',box:'ALL',t:'Count all the cash',say:'Take ALL the cash out of the safe, the drawer and every envelope. Count it together.'},
   {id:'drawer',kind:'info',t:'Fill the drawer',say:function(){var a=W().allCount||0;return a>=300?'Put exactly <b>$300</b> in the drawer.':'Put all <b>'+m(a)+'</b> in the drawer.'},btn:'Done'},
   {id:'spare',kind:'spareFirst',t:'Put the rest in the bag'},
-  {id:'rec',kind:'info',t:'Old store receipts',say:'Any old store receipts in the safe or the old petty cash envelope? Put them in <b>Joan\'s folder</b>. None? Just tap Done.',btn:'Done'},
+  {id:'rec',kind:'info',t:'Old store receipts',say:'Any old store receipts in the safe or the old petty cash envelope? Put them in <b>the Receipts folder</b>. None? Just tap Done.',btn:'Done'},
   {id:'done',kind:'end',t:'You\'re open ✓',say:'Put the drawer in the register. The SAFE CASH bag goes in the safe.'}],
  open:[
+  {id:'carry',kind:'count',box:'ENV',show:function(){return !!W().carry},t:"Yesterday's envelope was never sealed",say:function(){var c=W().carry||{};return 'Find the envelope '+(c.who?esc(first(c.who))+' had':'from the last shift')+(c.day?' ('+esc(c.day)+')':'')+'. Count the cash in it.'}},
+  {id:'cseal',kind:'seal',show:function(){return !!W().carry||S.x.carrySeal}},
+  {id:'env',kind:'info',t:'Grab today\'s envelope',say:function(){return 'Take an empty envelope. Write <b>'+esc(new Date().toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))+'</b> on it.<br><br>This is <b>today\'s envelope</b>. Keep it on you all shift. Server cash goes in it. Nobody else holds it.'},btn:'I have it ▶'},
   {id:'drawer',kind:'count',box:'DRAWER',bt:1,t:'Count the drawer with the bartender',say:'Get the bartender. Count every bill and coin in the drawer together. It should be $300.'},
   {id:'fix',kind:'fix',show:function(){return !!W().fix}},
-  {id:'envs',kind:'envs',show:function(){return W().safe&&(W().sealed||[]).length>0}},
-  {id:'ybag',kind:'count',box:'BAG',show:function(){return !!W().safe},t:'Count the SAFE CASH bag',say:'Count all the cash in the SAFE CASH bag (including any envelope cash you just put in). Leave it in the bag.'},
+  {id:'ybag',kind:'count',box:'BAG',show:function(){return !!W().safe},t:'Count everything in the safe',say:'Count <b>ALL</b> the cash in the safe: the SAFE CASH bag, <b>every envelope</b>, and any loose cash. Put it all in the bag and throw the empty envelopes away. Even if an envelope is missing or wasn\'t sealed, just count what is there.'},
   {id:'older',kind:'older',show:function(){return W().safe&&(W().older||[]).length>0}},
-  {id:'done',kind:'end',act:'open',t:'You\'re open ✓',say:'The drawer goes in the register.<br><br><b>Grab an empty envelope and write today\'s date on it.</b> That is <b>today\'s envelope</b>. Keep it on you all shift. Server cash goes in it. Nobody else holds it.'}],
+  {id:'done',kind:'end',act:'open',t:'You\'re open ✓',say:'The drawer goes in the register. Keep <b>today\'s envelope</b> on you.'}],
  safe:[
-  {id:'envs',kind:'envs',show:function(){return (W().sealed||[]).length>0}},
-  {id:'ybag',kind:'count',box:'BAG',t:'Count the SAFE CASH bag',say:'Count all the cash in the SAFE CASH bag (including any envelope cash you just put in). Leave it in the bag.'},
+  {id:'ybag',kind:'count',box:'BAG',t:'Count everything in the safe',say:'Count <b>ALL</b> the cash in the safe: the SAFE CASH bag, <b>every envelope</b>, and any loose cash. Put it all in the bag and throw the empty envelopes away. Even if an envelope is missing or wasn\'t sealed, just count what is there.'},
   {id:'older',kind:'older',show:function(){return (W().older||[]).length>0}},
   {id:'done',kind:'end',act:'safeDone',t:'Safe counted ✓',say:'Zip the bag and lock the safe.'}],
  bar:[
-  {id:'drawer',kind:'count',box:'DRAWER',bt:1,t:'Count the drawer with the new bartender',say:'Bartender change: count every bill and coin in the drawer with the new bartender.'},
+  {id:'drawer',kind:'count',box:'DRAWER',bt:1,btNew:1,t:'Count the drawer with the new bartender',say:'Bartender change: count every bill and coin in the drawer with the new bartender.'},
   {id:'fix',kind:'fix',show:function(){return !!W().fix}},
   {id:'done',kind:'end',t:'Done ✓',say:'The new bartender is responsible for the drawer now.'}],
  take:[
   {id:'who',kind:'who'},
-  {id:'env',kind:'count',box:'ENV',t:"Count today's envelope",say:"Count the cash in today's envelope together with the other manager. Then you carry it."},
+  {id:'env',kind:'count',box:'ENV',t:"Count today's envelope",say:function(){return S.x.gone?"Find today's envelope. Count what's in it. Then you carry it.":"Count the cash in today's envelope together with the other manager. Then you carry it."}},
   {id:'done',kind:'end',act:'handoff',t:'It\'s yours now ✓',say:'You carry today\'s envelope from here.'}],
  close:[
-  {id:'collect',kind:'collect',part:'1 Collect'},
+  {id:'holder',kind:'holder',part:'1 Check out',show:function(){var w=W();return !!(w.holder&&w.holder!==S.me&&!w.owner)}},
+  {id:'collect',kind:'collect',part:'1 Check out'},
   {id:'drawer',kind:'count',part:'2 Count',box:'DRAWER',bt:1,t:'Count the drawer with the bartender',say:'Take the drawer out of the register. Count every bill and coin with the bartender.'},
   {id:'fix',kind:'fix',part:'2 Count',show:function(){return !!W().fix}},
   {id:'env',kind:'count',part:'2 Count',box:'ENV',t:"Count today's envelope",say:"Count all the cash in today's envelope. Don't take anything out yet."},
   {id:'pay',kind:'pay',part:'3 Pay'},
   {id:'seal',kind:'seal',part:'3 Pay'},
-  {id:'done',kind:'end',act:'close',part:'Done',t:'All done ✓',say:'Put the drawer away for the night, same as always.'}]
+  {id:'done',kind:'end',act:'close',part:'Done',t:'All done ✓',say:'Put the drawer away for the night. It stays at $300.'}]
 };
 var PARTS={close:3};
 function steps(){var L=FLOWS[S.f.mode];return L.filter(function(s){return !s.show||s.show()})}
@@ -229,7 +264,7 @@ function next(){var L=FLOWS[S.f.mode],i=-1;L.forEach(function(s,k){if(s.id===S.f
  if(S.f.mode==='open'||S.f.mode==='close')call('wDo',[S.t,'step',{mode:S.f.mode,step:n.id}],function(){var a=document.activeElement;if(!(a&&a.tagName==='INPUT'))draw()},{quiet:1,state:1})}
 function head(st){var L=steps(),i=0;L.forEach(function(s,k){if(s.id===st.id)i=k});
  var p='';
- return '<div class="step">'+(st.kind==='end'?'Last step':p+'Step '+(i+1)+' of '+L.length)+'</div>'}
+ return '<div class="prog"><i style="width:'+Math.round(100*(i+1)/L.length)+'%"></i></div><div class="step">'+(st.kind==='end'?'Last step':p+'Step '+(i+1)+' of '+L.length)+'</div>'}
 function sayOf(st){return typeof st.say==='function'?st.say():(st.say||'')}
 function flowV(){var st=curStep();
  if(st.show&&!st.show()){var L0=FLOWS[S.f.mode],i0=-1;L0.forEach(function(s,k){if(s.id===st.id)i0=k});st=nextShown(i0);S.f.id=st.id}
@@ -243,7 +278,8 @@ function flowV(){var st=curStep();
  else if(K==='collect')h+=closeCollectV();
  else if(K==='pay')h+=payV();
  else if(K==='put')h+=S.x.ahead?extraV():putV();
- else if(K==='seal')h+=sealV();
+ else if(K==='seal')h+=sealV(st.id==='cseal');
+ else if(K==='holder')h+='<h2>Take over first</h2><p class="say"><b>'+esc(first(W().holder))+'</b> has today\'s envelope. Take over from them first (count it together), then close.</p><button class="btn gbtn" onclick="startFlow(\'take\')">Take over ▶</button>';
  else if(K==='envs')h+=envsV();
  else if(K==='older')h+=olderV();
  else if(K==='end')h+=endV(st);
@@ -266,12 +302,12 @@ function countV(st){var c=S.c&&S.c.id===st.id?S.c:(S.c={id:st.id,tryNo:1,res:nul
   else if(!r.prob)h+='<div class="res okc">Matches ✓</div>';
   else h+='<div class="res bad">'+(r.off<0?'Short ':'Over ')+m(Math.abs(r.off))+'</div><p class="say">Saved and reported. What happened? Tap one (or skip).</p>'+whyV(st.box,r.off,r.id);
   if(r.should!==null&&r.should!==undefined&&st.box!=='ALL')h+='<div class="math">You counted <b>'+m(r.counted)+'</b><br>It should have been <b>'+m(r.should)+'</b><br>'+(Math.abs(r.off)<=1?'Difference '+m(Math.abs(r.off))+' (OK, under $1)':(r.off<0?'Short ':'Over ')+'<b>'+m(Math.abs(r.off))+'</b>')+'</div>';
-  if(st.bt&&!c.agreed)return h+'<p class="say"><b>'+esc(first(S.x.bart))+'</b>, the drawer has <b>'+m(r.counted)+'</b>. Do you agree?</p><div class="half"><button class="btn gbtn" onclick="agree(1)">I agree ✓</button><button class="btn btn2" onclick="agree(0)">No</button></div>';
+  if(st.bt&&!c.agreed&&S.x.bart!=='__none')return h+'<p class="say"><b>'+esc(first(S.x.bart))+'</b>, the drawer has <b>'+m(r.counted)+'</b>. Do you agree?</p><div class="half"><button class="btn gbtn" onclick="agree(1)">I agree ✓</button><button class="btn btn2" onclick="agree(0)">No</button></div>';
   return h+'<button class="btn" onclick="next()">Next</button>'}
  var h='<h2>'+esc(st.t)+'</h2>';
- if(st.bt){var bn=btNames();h+='<label>Who is the bartender?</label><select id="bt" onchange="S.x.bart=this.value"><option value="">Pick the bartender</option>'+bn.map(function(n){return '<option'+(n===S.x.bart?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select>'}
+ if(st.bt){var bn=btNames();h+='<label>'+(st.btNew?'Who is the NEW bartender?':'Who is the bartender?')+'</label><select id="bt" onchange="S.x.bart=this.value"><option value="">Pick the bartender</option><option value="__none"'+(S.x.bart==='__none'?' selected':'')+'>No bartender today (I count alone)</option>'+bn.map(function(n){return '<option'+(n===S.x.bart?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select>'}
  if(c.tryNo===2)h+='<div class="res mid">That doesn\'t match. Take it all out, make piles of $20, and count one more time. Don\'t move any money.</div>';
- h+='<p class="say">'+sayOf(st)+'</p>'+billsHTML(st.rec)+'<button class="btn" onclick="saveCount()">Save count</button>';
+ h+='<p class="say">'+sayOf(st)+'</p>'+billsHTML(st.rec)+'<div class="stick"><div class="tot" id="tot">You counted $0.00</div><button class="btn" onclick="saveCount()">Save count</button></div>';
  return h}
 function btNames(){var o=[],w=W(),on=(w.onNow||[]),a=(w.bartenders||[]).concat(on,w.team||[],NAMES||[]);a.forEach(function(n){if(n&&o.indexOf(n)<0&&OWNERS.indexOf(n)<0)o.push(n)});return o}
 function agree(y){var c=S.c;c.agreed=1;call('wDo',[S.t,'ok',{id:c.res.id,yes:y}],function(){},{quiet:1});toast(y?'Thanks ✓':'Saved and reported.',!y);draw()}
@@ -280,11 +316,11 @@ function saveCount(){var st=curStep(),t=sumB(),c=S.c;
  if(!(t>0)&&!confirm('You counted $0. Is it empty?'))return;
  if(S.f.mode==='close'&&st.id==='bag'&&W().tomorrowHas&&!S.x.tomDone){call('wDo',[S.t,'tomorrowToBag',{}],function(){S.x.tomDone=1;saveCount2(st,t,c)},{state:1});return}
  saveCount2(st,t,c)}
-function saveCount2(st,t,c){
+function saveCount2(st,t,c){if(st.id==='carry'){S.x.carryAmt=t;S.x.carrySeal=1}
  var other=S.x.outgoing||'';
- call('wCount',[S.t,st.box,t,c.tryNo,S.f.mode==='take'?'takeover':(S.f.mode==='first'?'first day':S.f.mode),S.f.mode==='take'?other:(st.bt?S.x.bart:'')],function(r){
+ call('wCount',[S.t,st.box,t,c.tryNo,S.f.mode==='take'?'takeover':(S.f.mode==='first'?'first day':S.f.mode),S.f.mode==='take'?other:(st.bt&&S.x.bart!=='__none'?S.x.bart:'')],function(r){
   if(r.again){c.tryNo=2;window.scrollTo(0,0);draw();return}
-  if(!r.prob&&!st.bt){toast(r.first||r.should===null||r.should===undefined?'Saved ✓':'Matches ✓');next();return}
+  if(!r.prob&&(!st.bt||S.x.bart==='__none')){toast(r.first||r.should===null||r.should===undefined?'Saved ✓':'Matches ✓');next();return}
   c.res=r;window.scrollTo(0,0);draw()},{state:1})}
 function spareFirstV(){var a=W().allCount||0,left=Math.max(0,Math.round((a-300)*100)/100);
  return '<h2>Put the rest in the bag</h2><p class="say">Get a zipper bag. Write <b>SAFE CASH</b> on it. Put '+(left>0?'the <b>'+m(left)+'</b> that is left':'any store receipts')+' in it. It goes in the safe.</p><button class="btn" onclick="saveFirst(0)">Done</button>';
@@ -308,29 +344,54 @@ function endV(st){
  if(!st.act)localStorage.removeItem('trmh_f');
  var h='<div class="res okc">'+esc(st.t)+'</div><p class="say">'+sayOf(st)+'</p>';
  if(st.act==='close')h+='<div class="muted">The night\'s report was sent ✓</div>';
- if(S.f.mode==='first'||S.f.mode==='open')h+='<div class="card"><b>During the day</b><div class="muted">When a server leaves: <b>Collect cash</b> (into today\'s envelope). Buying something: <b>Store run</b>. New bartender: <b>New bartender</b>.</div></div>';
+ if(S.f.mode==='first'||S.f.mode==='open')h+='<div class="card"><b>During the day</b><div class="muted">When anyone leaves: <b>Check out</b> (cash goes in today\'s envelope). Buying something: <b>Store run</b>. New bartender: <b>New bartender</b>.</div></div>';
  return h+'<button class="btn" onclick="S.x.ended=0;home()">Finish</button>'}
 
 /* ---------- COLLECT ---------- */
 function wk(d){try{return new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'})}catch(e){return d}}
-function collectCard(r,inClose){var self=r.name===S.me,amt=r.got!==null?r.stillOwes:r.owes,canSelf=true;
- var h='<div class="card" style="'+(r.clockedOut?'border:2px solid var(--r)':'')+'"><div class="row"><span class="pn">'+esc(r.name)+'</span><span class="v">'+md(amt)+'</span></div>';
- if(!r.today)h+='<div class="sm">Still owes from '+esc(wk(r.day))+'</div>';
- if(r.clockedOut)h+='<div class="chip bad">Clocked out '+esc(r.clockedOut)+': collect now</div>';
- if(r.notReady)h+='<div class="chip mid">Square report not ready. Collect when it is.</div>';
- if(self&&!canSelf)h+='<div class="muted">Ask the other manager here to collect yours.</div>';
- else h+='<button class="btn gbtn" onclick="S.x.key=\''+esc(r.key)+'\';S.x.solo='+(self?1:0)+';S.x.atClose='+(inClose?1:0)+';S.x.try=1;S.x.cres=null;S.x.ret=\''+(inClose?'flow':'collect')+'\';S.v=\'one\';draw()">'+(self?'Collect my own':'Collect from '+esc(first(r.name)))+'</button>';
- if(r.today&&!r.notReady)h+='<details class="more"><summary>Can\'t collect right now?</summary><button class="btn btn2" onclick="mark(\'notReady\',\''+esc(r.key)+'\')">Their Square report isn\'t ready</button><button class="btn btn2" onclick="mark(\'left\',\''+esc(r.key)+'\')">They left without paying</button></details>';
- return h+'</div>'}
+function openLine(r){var o=r.open||[];if(!o.length)return '';return '<div class="chip bad">'+esc(first(r.name))+' has an open check: '+o.map(function(x){return esc(x.t)+' '+m(x.amt)}).join(', ')+'. Close it in Square first (take payment, void, or comp). Then tap Check again.</div><button class="btn btn2" onclick="S.x.freshKey=null;freshFor(\'list\')">↻ Check again</button><button class="link" onclick="checkOut(\''+esc(r.key)+'\',0,1)">Can\'t close it</button>'}
+function collectCard(r,inClose){var self=r.name===S.me,k=esc(r.key),w=W();
+ var left=Math.round((r.owed-Number(r.paid||0))*100)/100,owes=r.got!==null?r.stillOwes:r.owes;
+ var stc=(r.open||[]).length?'st-block':owes>0?'st-owes':left>=1?'st-gets':'st-even';
+ var h='<div class="card pcard '+stc+(r.clockedOut?' gone':'')+'"><div class="row"><span class="pn">'+esc(r.name)+'</span>';
+ if(owes>0)h+='<span class="pill p-owes">owes '+md(owes)+'</span></div>';else if(left>=1)h+='<span class="pill p-gets">gets '+md(left)+'</span></div>';else h+='<span class="pill p-even">even</span></div>';
+ if(!r.today)h+='<div class="sm">From '+esc(wk(r.day))+'</div>';
+ if(r.clockedOut)h+='<div class="sm"><b>Clocked out '+esc(r.clockedOut)+'</b></div>';
+ if(r.tips!==null&&r.tips!==undefined)h+='<div class="sm">Shift report: Non-cash tips '+m(r.tips)+' − Cash sales '+m(r.cash)+'</div>';
+ if((r.open||[]).length&&!(owes>0))return h+openLine(r)+cantOut(r)+'</div>';
+ if((r.open||[]).length)h+=openLine(r);
+ if(r.notReady)h+='<div class="chip mid">Square report not ready. Check them out when it is.</div>';
+ if(!inClose&&!r.clockedOut&&!self&&!(owes>0))return h+'<div class="muted">Pay or check them out after they clock out.</div>'+cantOut(r)+'</div>';
+ if(owes>0){h+='<button class="btn gbtn" onclick="S.x.key=\''+k+'\';S.x.solo='+(self?1:0)+';S.x.atClose='+(inClose?1:0)+';S.x.try=1;S.x.cres=null;S.x.ret=\''+(inClose?'flow':'collect')+'\';S.v=\'one\';draw()">'+(self?'Hand in my own cash':'Collect '+md(owes)+' from '+esc(first(r.name)))+'</button>'}
+ else if(left>=1){
+  if(self)h+='<div class="muted">You can\'t pay yourself. It goes on your paycheck.</div><button class="btn" onclick="checkOut(\''+k+'\')">Check me out ✓</button>';
+  else if(left<w.min)h+='<div class="sm">Under $'+w.min+': it goes on their paycheck.</div><button class="btn" onclick="checkOut(\''+k+'\')">Check out ✓</button>';
+  else if(inClose)h+='<button class="btn" onclick="checkOut(\''+k+'\')">Check out ✓ (pay on the next screens)</button>';
+  else if(r.payNow>=w.min)h+='<button class="btn gbtn" onclick="payGo(\''+k+'\','+r.payNow+',\'ENV\')">Hand '+esc(first(r.name))+' '+md(r.payNow)+' from today\'s envelope</button>'+(r.payNow<left-0.5?'<div class="sm">The other '+md(left-r.payNow)+' goes on their paycheck.</div>':'')+'<button class="btn btn2" onclick="wantsCheck(\''+k+'\')">They want it on the paycheck</button>';
+  else h+='<div class="sm">Not enough cash in today\'s envelope. It goes on their paycheck (or gets paid at close if cash comes in).</div><button class="btn" onclick="checkOut(\''+k+'\')">Check out ✓</button>';
+ } else h+='<button class="btn" onclick="checkOut(\''+k+'\')">Check out ✓ (nothing to hand over)</button>';
+ return h+cantOut(r)+'</div>'}
+function cantOut(r){var k=esc(r.key),owes=r.got!==null?r.stillOwes:r.owes;if(!r.today)return '';
+ return '<details class="more"><summary>Can\'t check them out?</summary>'+(owes>0&&!r.notReady?'<button class="btn btn2" onclick="mark(\'notReady\',\''+k+'\')">Their Square report isn\'t ready</button>':'')+
+ (owes>0?'<button class="btn btn2" onclick="mark(\'left\',\''+k+'\')">They left without paying</button>':'<button class="btn btn2" onclick="checkOut(\''+k+'\',1)">They already left</button>')+'</details>'}
+function holderBanner(){var w=W();if(!w.holder||w.holder===S.me||w.owner)return '';return '<div class="res mid" style="font-size:17px;text-align:left">'+esc(first(w.holder))+' has today\'s envelope. Cash goes to '+esc(first(w.holder))+'. To collect or pay here, tap <b>Take over</b> on the home screen first.</div>'}
+function chkErr(){return W().chkErr?'<div class="chip mid">Couldn\'t check Square for open checks just now. Ask them to make sure all their checks are closed.</div>':''}
+function checkOut(key,gone,force){var r=rows().filter(function(x){return x.key===key})[0];if(!r)return;
+ if(gone&&!confirm(first(r.name)+' already left without checking out? It is saved and reported.'))return;
+ if(force&&!confirm(first(r.name)+' can\'t close the open check? They can still check out. It is saved and reported.'))return;
+ call('wDo',[S.t,'checkout',{key:key,name:r.name,gone:gone?1:0,force:force?1:0}],function(){toast(first(r.name)+' checked out ✓');draw()},{state:1})}
+
 function sortC(L){return L.sort(function(a,b){return (b.clockedOut?1:0)-(a.clockedOut?1:0)||(b.today?1:0)-(a.today?1:0)})}
-function collectV(){S.f=null;freshFor('list');var L=sortC(needCollect(false));
- var h='<button class="back" onclick="home()">‹ Back</button><h2>Collect cash from a server</h2><p class="say">When a server leaves, they hand you what the app says they owe (whole dollars, no coins). It goes in <b>today\'s envelope</b>.</p><p class="sm"><b>Before they clock out:</b> they close all checks and print their shift report. Then tap their name.</p>'+fresh();
- if(!L.length)h+='<div class="card muted">Nobody owes the house cash right now. ↻ <a href="#" onclick="load(true);return false">Check Square again</a></div>';
+function collectV(){S.f=null;freshFor('list');var L=sortC(outList()),fk=S.x.focus;S.x.focus=null;
+ if(fk){var one=L.filter(function(r){return r.key===fk});if(one.length){S.x.focusShown=fk;return '<button class="back" onclick="home()">‹ Back</button><h2>Check out '+esc(first(one[0].name))+'</h2>'+fresh()+holderBanner()+collectCard(one[0],false)+'<button class="link" onclick="go(\'collect\')">See everyone</button>'+HOWTO}}
+ var h='<button class="back" onclick="home()">‹ Back</button><h2>Check out a server or bartender</h2><p class="say">Do this when <b>anyone who rang a check or took a payment</b> leaves, any time of day.</p><p class="sm"><b>First they:</b> close all their checks, print their shift report, then clock out.</p>'+fresh()+holderBanner()+chkErr();
+ if(!L.length)h+='<div class="card muted">Nobody is waiting to check out. ↻ <a href="#" onclick="S.x.freshKey=null;freshFor(\'list\');return false">Check Square again</a></div>';
  L.forEach(function(r){h+=collectCard(r,false)});
- var OW=owedToday();if(OW.length){h+='<h2 style="margin-top:18px">Owed to them</h2><p class="sm">When they leave, pay them from today\'s envelope if the app says so.</p>'+gotPrompts();OW.forEach(function(r){h+=earlyCard(r)})}
- var done=rows().filter(function(r){return r.today&&r.owes>0&&!r.needCollect});
- if(done.length){h+='<div class="card"><b>Collected today ✓</b>';done.forEach(function(r){h+='<div class="row"><span>'+esc(r.name)+'</span><span>'+m(r.got)+' · '+esc(first(r.takenBy))+'</span></div>'});h+='</div>'}
- return h+stuck()}
+ var old=needCollect(false).filter(function(r){return !r.today});if(old.length){h+='<p class="muted">Still owes from an earlier day (collect if they are here):</p>';old.forEach(function(r){h+=collectCard(r,false)})}
+ var done=rows().filter(function(r){return r.today&&r.handled&&r.out});
+ if(done.length)h+='<div class="donebox"><div class="sm"><b>Checked out today</b></div>'+done.map(function(r){return '<span class="dchip">✓ '+esc(first(r.name))+'</span>'}).join('')+'</div>';
+ return h+HOWTO}
+
 function mark(what,key){var r=rows().filter(function(x){return x.key===key})[0];if(!r)return;
  var q={left:first(r.name)+' left without paying '+md(r.stillOwes||r.owes)+'? It is saved and carries to their next shift.',notReady:'Square report not ready for '+first(r.name)+'? Ask them to close their checks and clock out, then collect.'}[what];
  if(!confirm(q))return;call('wDo',[S.t,what,{key:key,name:r.name,amt:r.stillOwes||r.owes}],function(){toast('Saved');draw()},{state:1})}
@@ -353,25 +414,24 @@ function oneV(){var r=rows().filter(function(x){return x.key===S.x.key})[0];if(!
   return h}
  h+='<h2>Collect from '+esc(first(r.name))+'</h2>'+(r.got===null?mathBox(r):'')+'<p class="say"><b>'+esc(first(r.name))+'</b> hands you <b>'+md(amt)+'</b>.<br>Count it in front of them.</p>'+fresh();
  if(S.x.try===2)h+='<div class="res mid">That\'s '+(S.x.over?m(S.x.over)+' more':m(S.x.short)+' less')+' than Square says. Count it one more time.</div>';
- h+='<label>How much did they give you?</label><input id="amt" inputmode="decimal" placeholder="0.00" data-focus><button class="btn gbtn" onclick="saveCollect()">Save</button>';
+ var ra=Math.round(amt);
+ if(S.x.try===2||S.x.diff)h+='<label>How much did they give you?</label><input id="amt" inputmode="decimal" placeholder="0.00" data-focus><button class="btn gbtn" onclick="saveCollect()">Save</button>';
+ else h+='<button class="btn gbtn" style="font-size:22px;padding:20px" onclick="saveCollect('+ra+')">Got '+md(ra)+' ✓</button><button class="link" onclick="S.x.diff=1;draw()">They gave a different amount</button>';
  h+='<button class="link" onclick="wrongAmt()">Square\'s amount looks wrong</button>';
  return h}
-function saveCollect(){var v=$('amt').value;if(v===''){toast('Type how much they gave you',true);return}S.x.handed=Number(v);var r0=rows().filter(function(x){return x.key===S.x.key})[0];S.x.before=r0.got!==null?r0.stillOwes:r0.owes;
+function saveCollect(fixed){var v=fixed!==undefined?String(fixed):$('amt').value;S.x.diff=0;if(v===''){toast('Type how much they gave you',true);return}S.x.handed=Number(v);var r0=rows().filter(function(x){return x.key===S.x.key})[0];S.x.before=r0.got!==null?r0.stillOwes:r0.owes;
  call('wCollect',[S.t,S.x.key,v,S.x.try,!!S.x.solo,!!S.x.atClose],function(r){if(r.again){S.x.try=2;S.x.short=r.short;S.x.over=r.over;draw();return}S.x.cres=r;S.x.okd=0;draw()},{state:1})}
 function okd(y){S.x.okd=1;call('wDo',[S.t,'ok',{id:S.x.cres.cid,yes:y}],function(){},{quiet:1});toast(y?'Thanks ✓':'Saved and reported.');draw()}
 function wrongAmt(){var r=rows().filter(function(x){return x.key===S.x.key})[0];var n=prompt('What looks wrong? (for example: one check was paid by card)');if(n===null)return;
  call('wDo',[S.t,'wrongAmt',{key:S.x.key,name:r.name,note:n}],function(){toast('Saved and reported. Collect the cash they have now.')})}
-function closeCollectV(){freshFor('close');var L=sortC(blocking()),nr=needCollect(true).filter(function(r){return r.notReady}),old=needCollect(false).filter(function(r){return !r.today});
- var h='<h2>Collect from every server</h2>';
- if(L.length){h+='<p class="say">These servers still need to hand in cash. Collect from each one.</p>';L.forEach(function(r){h+=collectCard(r,true)})}
- else h+='<div class="res okc">Every server is collected ✓</div>';
- if(nr.length){h+='<p class="muted">Square report not ready (collect if it\'s ready now):</p>';nr.forEach(function(r){h+=collectCard(r,true)})}
- if(old.length){h+='<p class="muted">Also owed from earlier days (collect if they are here):</p>';old.forEach(function(r){h+=collectCard(r,true)})}
- h+='<button class="btn" '+(L.length?'disabled':'')+' onclick="next()">Next</button>';
- if(L.length)h+='<p class="sm">Collect from everyone above. Can\'t? Tap <b>Can\'t collect right now?</b> under their name.</p><p class="sm"><a href="#" onclick="load(true);return false">↻ Check Square again</a></p>';
+function closeCollectV(){freshFor('close');var L=sortC(outList()),old=needCollect(false).filter(function(r){return !r.today});
+ var h='<h2>Check out everyone</h2><p class="sm">Everyone who rang a check or took a payment today. They close their checks and print their shift report first.</p>'+fresh()+chkErr();
+ if(L.length)L.forEach(function(r){h+=collectCard(r,true)});else h+='<div class="res okc">Everyone is checked out ✓</div>';
+ if(old.length){h+='<p class="muted">Still owes from an earlier day (collect if they are here):</p>';old.forEach(function(r){h+=collectCard(r,true)})}
+ var bl=blocking().length;h+='<button class="btn" '+(bl?'disabled':'')+' onclick="next()">Next</button>';
+ if(bl)h+='<p class="sm">Check out everyone above first. Can\'t? Tap <b>Can\'t check them out?</b> under their name.</p>';
  return h}
 
-/* ---------- PAY (hand-holding: who, how much, did they get it?) ---------- */
 function payList(){return rows().filter(function(r){return r.today&&r.owed>0}).sort(function(a,b){return (b.owes>0?1:0)-(a.owes>0?1:0)})}
 function payState(r){var paid=Number(r.paid||0),left=Math.round((r.owed-paid)*100)/100,bag=cashIn();
  if(r.name===S.me)return {done:1,msg:'You can\'t pay yourself. '+m(left)+' goes on your paycheck.'};
@@ -383,18 +443,20 @@ function payState(r){var paid=Number(r.paid||0),left=Math.round((r.owed-paid)*10
  if(left<S.d.w.min)return {done:1,msg:m(left)+' is under $'+S.d.w.min+'. Goes on their paycheck.'};
  if(give<S.d.w.min)return {done:1,msg:(cap<S.d.w.min?'':'Not enough cash left in today\'s envelope. ')+m(left)+' goes on their paycheck.'};
  return {done:0,give:give,left:left}}
-function cashIn(){var w=W();if(w.v4)return Math.max(0,Math.round((w.env||0)*100)/100);return Math.max(0,Math.round(((w.bag||0)-(w.receipts||0))*100)/100)}
-function payV(){var L=payList(),bag=cashIn(),h='<h2>Pay people</h2><div class="row"><span class="k">'+(W().v4?'Cash in today\'s envelope':'Cash in the SAFE CASH bag')+'</span><span class="v">'+m(bag)+'</span></div>';
+function cashIn(){var w=W();if(w.v4)return Math.max(0,Math.round(((w.envFree!==undefined?w.envFree:w.env)||0)*100)/100);return Math.max(0,Math.round(((w.bag||0)-(w.receipts||0))*100)/100)}
+function payV(){var L=payList(),bag=cashIn(),h='<h2>Pay people</h2><div class="row"><span class="k">'+(W().v4?'Cash you can hand out tonight':'Cash in the SAFE CASH bag')+'</span><span class="v">'+m(bag)+'</span></div>';
+ if(W().onceDue>0)h+=((W().once||[]).length?onceV():'<div class="chip mid">'+md(W().onceDue)+' is held back for an approved payout (it comes first).</div>');
  if(!L.length)return h+'<div class="res okc">Nobody is owed cash tonight ✓</div><button class="btn" onclick="next()">Next</button>';
- h+='<p class="say">Hand each person the green amount. Then tap <b>Paid</b> and let them tap <b>I got it</b>.</p>'+gotPrompts();var open=0;
+ h+='<p class="say">Hand each person the amount on their green button, then tap it. They tap <b>I got it</b>.</p>';var open=0;
  L.forEach(function(r){var p=payState(r);h+='<div class="card"><div class="row"><span class="pn">'+esc(r.name)+'</span>'+(p.done?'':'<span class="v">'+md(p.give)+'</span>')+'</div>';
   if(p.done)h+='<div class="chip '+(/Paid/.test(p.msg)?'okc':'mid')+'">'+esc(p.msg)+(/Paid/.test(p.msg)&&p.left>=0.01?' · '+m(p.left)+' on paycheck':'')+'</div>';
   if(r.tips!==null&&r.tips!==undefined&&!r.paid)h+='<div class="sm">Shift report: Non-cash tips '+m(r.tips)+' − Cash sales '+m(r.cash)+' = '+m(Math.round((r.tips-r.cash)*100)/100)+'</div>';
-  if(!p.done){open++;h+='<div class="muted">Owed '+m(p.left)+(p.left-p.give>=0.01?' · hand '+md(p.give)+', the '+m(p.left-p.give)+' goes on their paycheck':'')+'</div><div class="half"><button class="btn gbtn" onclick="payGo(\''+esc(r.key)+'\','+p.give+',\'ENV\')">Paid '+md(p.give)+'</button><button class="btn btn2" onclick="notHere(\''+esc(r.key)+'\')">Not here – paycheck</button></div><button class="btn btn2" onclick="wantsCheck(\''+esc(r.key)+'\')">Wants it on paycheck</button>'}
+  if(!p.done){open++;h+='<div class="muted">Owed '+md(p.left)+(Math.round(p.left)-p.give>=1?' · hand '+md(p.give)+', the other '+md(Math.round(p.left)-p.give)+' goes on their paycheck':'')+'</div><div class="half"><button class="btn gbtn" onclick="payGo(\''+esc(r.key)+'\','+p.give+',\'ENV\')">Paid '+md(p.give)+'</button><button class="btn btn2" onclick="notHere(\''+esc(r.key)+'\')">Not here – paycheck</button></div><button class="btn btn2" onclick="wantsCheck(\''+esc(r.key)+'\')">Wants it on paycheck</button>'}
   h+='</div>'});
  return h+'<button class="btn" '+(open?'disabled':'')+' onclick="next()">Next</button>'+(open?'<p class="sm">Tap one button for everyone above.</p>':'')}
 function payGo(key,amt,src){var r=rows().filter(function(x){return x.key===key})[0]||{name:''};call('wPay',[S.t,key,amt,src||'ENV'],function(x){S.x.gotQ=S.x.gotQ||[];S.x.gotQ.push({id:x&&x.id,name:r.name,amt:amt});draw()},{state:1})}
-function gotPrompts(){var Q=(S.x.gotQ||[]),h='';Q.forEach(function(q,i){if(q.done)return;h+='<div class="card" style="border:2px solid var(--g,#2E7D32)"><p class="say" style="margin:0 0 8px"><b>'+esc(first(q.name))+'</b>, did you get <b>'+md(q.amt)+'</b>?</p><div class="half"><button class="btn gbtn" onclick="gotIt('+i+',1)">I got it ✓</button><button class="btn btn2" onclick="gotIt('+i+',0)">No</button></div></div>'});return h}
+function gotFull(q){var i=S.x.gotQ.indexOf(q);return '<div class="gox"><div class="ic">💵</div><h1>'+esc(first(q.name))+', did you get '+md(q.amt)+'?</h1><p class="sub">Hand the phone to '+esc(first(q.name))+'.</p><button class="go" onclick="gotIt('+i+',1)">I got it ✓</button><button class="btn btn2" style="margin-top:14px" onclick="gotIt('+i+',0)">No</button></div>'}
+function gotPrompts(){return '';var Q=(S.x.gotQ||[]),h='';Q.forEach(function(q,i){if(q.done)return;h+='<div class="card" style="border:2px solid var(--g,#2E7D32)"><p class="say" style="margin:0 0 8px"><b>'+esc(first(q.name))+'</b>, did you get <b>'+md(q.amt)+'</b>?</p><div class="half"><button class="btn gbtn" onclick="gotIt('+i+',1)">I got it ✓</button><button class="btn btn2" onclick="gotIt('+i+',0)">No</button></div></div>'});return h}
 function gotIt(i,y){var q=S.x.gotQ[i];q.done=1;call('wDo',[S.t,'ok',{id:q.id,yes:y}],function(){},{quiet:1});toast(y?'Thanks ✓':'Saved and reported.',!y);draw()}
 function wantsCheck(key){var r=rows().filter(function(x){return x.key===key})[0];if(!r||!confirm(first(r.name)+' wants it on their paycheck instead of cash?'))return;
  call('wDo',[S.t,'wantsCheck',{key:key,name:r.name,amt:Math.round((r.owed-Number(r.paid||0))*100)/100}],function(){toast('Saved. It goes on their paycheck.');draw()},{state:1})}
@@ -408,19 +470,21 @@ function earlyCard(r){var w=W(),left=Math.round((r.owed-Number(r.paid||0))*100)/
  if(r.payNow>=w.min)h+='<div class="half"><button class="btn gbtn" onclick="payGo(\''+k+'\','+r.payNow+',\'ENV\')">Paid '+md(r.payNow)+'</button><button class="btn btn2" onclick="wantsCheck(\''+k+'\')">Wants paycheck</button></div>'+(r.payNow<left-0.5?'<div class="sm">Hand '+md(r.payNow)+' now. The rest is paid at close if there\'s cash, or goes on their paycheck.</div>':'');
  else h+='<div class="chip mid">Not enough cash in today\'s envelope yet. Pay at close, or it goes on their paycheck.</div><button class="btn btn2" onclick="wantsCheck(\''+k+'\')">Wants it on paycheck</button>';
  return h+'</div>'}
-function sealV(){var e=Math.max(0,W().env||0),d=new Date().toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'});
+function sealV(carry){var w=W(),e=Math.max(0,carry?(S.x.carryAmt||0):(w.env||0)),d=new Date().toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'});
+ if(carry&&e<0.01)return '<h2>Old envelope</h2><div class="res okc">Nothing to seal.</div><button class="btn" onclick="next()">Next</button>';
  if(e<0.01)return '<h2>Today\'s envelope</h2><div class="res okc">The envelope is empty. Nothing goes in the safe tonight.</div><button class="btn" onclick="next()">Next</button>';
- return '<h2>Seal the envelope</h2><ol class="say" style="padding-left:22px"><li style="margin-bottom:10px">Put all <b>'+m(e)+'</b> back in today\'s envelope.</li><li style="margin-bottom:10px">Seal it. Write on it: <b>'+esc(d)+'</b>, <b>'+m(e)+'</b>, and your name.</li><li>Drop it in the safe slot.</li></ol><button class="btn gbtn" onclick="doAct(\'seal\')">I dropped it in the safe</button>'}
+ return '<h2>'+(carry?'Seal the old envelope':'Seal the envelope')+'</h2><ol class="say" style="padding-left:22px"><li style="margin-bottom:10px">The envelope should have <b>'+m(e)+'</b>.</li><li style="margin-bottom:10px">Seal it. Write on it: <b>'+esc(carry&&w.carry?w.carry.day:d)+'</b>, <b>'+m(e)+'</b>, and your name.</li><li>Drop it in the safe slot.</li></ol><button class="btn gbtn" onclick="doAct(\'seal\')">I dropped it in the safe</button>'}
+
 function envsV(){var L=W().sealed||[];if(!L.length)return '<h2>Sealed envelopes</h2><div class="res okc">Every envelope is counted ✓</div><button class="btn" onclick="next()">Next</button>';
  var e=L[0];return '<h2>Count the sealed envelopes</h2><p class="say">'+L.length+' envelope'+(L.length>1?'s':'')+' in the safe. Open this one and count it:</p><div class="card"><div class="row"><span class="pn">'+esc(e.label)+'</span><span class="v">'+m(e.amt)+' written</span></div><div class="sm">Sealed by '+esc(e.by)+'</div></div><label>How much cash is in it?</label><input id="amt" inputmode="decimal" placeholder="0.00" data-focus><button class="btn gbtn" onclick="openEnv(\''+e.id+'\')">Save</button><p class="sm">Then put the cash in the SAFE CASH bag and throw the envelope away.</p>'}
 function openEnv(id){var v=$('amt').value;if(v===''){toast('Type how much is in it',true);return}call('wDo',[S.t,'openEnv',{id:id,amt:v}],function(r){toast(r&&r.prob?'Saved. It doesn\'t match what was written. Reported.':'Matches ✓',r&&r.prob);draw()},{state:1})}
-function olderV(){var w=W(),L=w.older||[],spare=w.safeSpare||0,h='<h2>Older tips still owed</h2><p class="say">Only people <b>clocked in right now</b> get paid, longest wait first. The safe always keeps $200.</p>'+gotPrompts();
+function olderV(){var w=W(),L=w.older||[],spare=w.safeSpare||0,h='<h2>Older tips still owed</h2><p class="say">Only people <b>clocked in right now</b> get paid, longest wait first. The safe always keeps $500.</p>'+gotPrompts();
  var on=L.filter(function(r){return r.on}),off=L.filter(function(r){return !r.on});
  if(!on.length)h+='<div class="res okc">No one on shift is waiting ✓</div>';
  on.forEach(function(r){var give=Math.floor(Math.min(r.left,spare)),k=esc(r.key);h+='<div class="card"><div class="row"><span class="pn">'+esc(r.name)+'</span><span class="v">'+md(r.left)+'</span></div><div class="sm">Owed from '+esc(wk(r.day))+'</div>';
   if(r.name===S.me)h+='<div class="muted">You can\'t pay yourself. It stays on your paycheck.</div>';
   else if(give>=w.min){spare-=give;h+='<button class="btn gbtn" onclick="payGo(\''+k+'\','+give+',\'BAG\')">Paid '+md(give)+' from the safe</button>'+(give<r.left-0.5?'<div class="sm">The rest waits for another day, or goes on Monday\'s paycheck.</div>':'')}
-  else h+='<div class="chip mid">Not enough in the safe above $200 today.</div>';
+  else h+='<div class="chip mid">Not enough in the safe above $500 today.</div>';
   h+='</div>'});
  if(off.length)h+='<p class="sm" style="margin-top:14px"><b>Waiting (not on shift):</b> '+off.map(function(r){return esc(first(r.name))+' '+md(r.left)}).join(' · ')+'. Paid on their next shift, or on Monday\'s paycheck.</p>';
  return h+'<button class="btn" onclick="next()">Next</button>'}
@@ -435,7 +499,7 @@ function refillV(){var w=W(),bag=w.bag||0,need=w.spareNeed||0,x=Math.round(Math.
 function putPlan(){var w=W(),bag=w.bag||0,rec=w.receipts||0,x=0,rest=Math.round((bag-rec)*100)/100;
  return {rec:rec,x:x,rest:rest}}
 function putV(){var p=putPlan(),w=W(),L=[];
- if(p.rec>0)L.push('Take the store receipts (<b>'+m(p.rec)+'</b>) out of the bag. Put them in Joan\'s folder.');
+ if(p.rec>0)L.push('Take the store receipts (<b>'+m(p.rec)+'</b>) out of the bag. Put them in the Receipts folder.');
  if(p.x>0)L.push('Put <b>'+m(p.x)+'</b> from the bag into the <b>SPARE CASH envelope</b>.');
  if(p.rest>0.004)L.push('Leave the <b>'+m(p.rest)+'</b> cash in the SAFE CASH bag. Zip it. It goes in the safe.');
  if(!L.length)return '<h2>Put away</h2><div class="res okc">Nothing to put away ✓</div><button class="btn" onclick="next()">Next</button>';
@@ -462,8 +526,8 @@ function startStore(back){S.f=null;var k=null;try{k=JSON.parse(localStorage.getI
 function saveStore(){if(S.x.st&&S.x.st.s>=3){var k=S.x.st;k.me=S.me;localStorage.setItem('trmh_store',JSON.stringify(k))}else localStorage.removeItem('trmh_store')}
 function storeV(){var st=S.x.st||(S.x.st={s:1}),h='<button class="back" onclick="home()">‹ Back</button>';
  if(st.s===1)return h+'<div class="step">Step 1 of 4</div><h2>Store run</h2><label>What are you buying?</label><input id="what" style="font-size:18px" placeholder="Eggs and milk, Kroger" data-focus><label>About how much will it cost?</label><p class="sm" style="margin:2px 0 6px">You must guess before you go. Round up (about $35 → type 40). You fix it with the receipt when you get back.</p><input id="amt" inputmode="decimal" placeholder="40"><button class="btn" onclick="storeCheck()">Next</button>'+stuck();
- if(st.s===2){if(!st.from)return h+'<h2>Not enough cash</h2><div class="res bad">There isn\'t enough restaurant cash.</div><p class="say">Don\'t buy it. It has been reported.</p><button class="btn" onclick="home()">OK</button>';
-  if(st.from==='DRAWER')return h+'<div class="step">Step 2 of 4</div><h2>Take the cash from the drawer</h2><p class="say">Take <b>'+m(st.amt)+'</b> from the drawer and tell the bartender.</p><div class="res mid">It must be back in the drawer by close tonight. If it can\'t be, don\'t take it: tap Back.</div><button class="btn gbtn" onclick="storeTake()">I took '+m(st.amt)+'</button>'+stuck();
+ if(st.s===2){if(!st.from)return h+'<h2>Not enough cash in the safe</h2><div class="res bad">There isn\'t enough cash in the safe for this.</div><p class="say">Don\'t buy it with restaurant cash. It has been reported.</p><button class="btn" onclick="home()">OK</button>';
+  if(false)return h+'<div class="step">Step 2 of 4</div><h2>Take the cash from the drawer</h2><p class="say">Take <b>'+m(st.amt)+'</b> from the drawer and tell the bartender.</p><div class="res mid">It must be back in the drawer by close tonight. If it can\'t be, don\'t take it: tap Back.</div><button class="btn gbtn" onclick="storeTake()">I took '+m(st.amt)+'</button>'+stuck();
   return h+'<div class="step">Step 2 of 4</div><h2>Take the cash</h2><p class="say">Take <b>'+m(st.amt)+'</b> from the <b>SAFE CASH bag</b>.</p><button class="btn gbtn" onclick="storeTake()">I took '+m(st.amt)+'</button>'+stuck()}
  if(st.s===3)return h+'<div class="step">Step 3 of 4</div><h2>Go buy it</h2><p class="say">'+esc(st.what)+'. Keep the receipt. When you\'re back, tap below.</p><button class="btn" onclick="S.x.st.s=4;saveStore();draw()">I\'m back with the receipt</button>'+stuck();
  return h+'<div class="step">Step 4 of 4</div><h2>Save the receipt</h2><label>How much did you spend? (receipt total)</label><input id="amt" inputmode="decimal" value="" placeholder="'+st.amt+'" data-focus>'+
@@ -478,7 +542,7 @@ function storeSave(){var st=S.x.st,a=$('amt').value;if(a===''){toast('Type the r
  call('wDo',[S.t,'storeDone',{id:st.id,amt:a,me:1,paper:1}],function(){toast('Saved ✓');S.x.st=null;localStorage.removeItem('trmh_store');home()},{state:1})}
 
 /* ---------- OWNER: Today at a glance ---------- */
-function ownerV(){var w=W(),b=w.bal||{},h='';
+function ownerV(){var w=W(),b=w.bal||{},h=noticesV();
  h+='<div class="card"><div class="row"><b>Today at a glance</b><a href="#" class="sm" onclick="load(true);return false">↻ Refresh</a></div>';
  h+='<div class="row"><span>Morning checklist</span>'+(w.opened?'<span class="chip okc">✓ '+esc(first(w.opened.by))+' '+esc(w.opened.at)+'</span>':'<span class="chip '+(w.hourNow>=w.openH+1?'bad':'mid')+'">Not done yet</span>')+'</div>';
  h+='<div class="row"><span>Closing checklist ('+esc(w.closeLabel)+')</span>'+(w.closed?'<span class="chip okc">✓ '+esc(first(w.closed.by))+' '+esc(w.closed.at)+'</span>':(w.flow&&w.flow.close&&w.flow.close.step?'<span class="chip mid">'+esc(first(w.flow.close.by))+' is closing</span>':'<span class="chip '+(w.hourNow>=w.closeH+1.5?'bad':'mid')+'">Not yet</span>'))+'</div></div>';
@@ -516,6 +580,8 @@ function gLine(e){var by=first(e.by);
  if(e.what==='SEAL')return by+' sealed '+m(e.amt)+' into the safe';
  if(e.what==='OPENENV')return by+' counted an envelope from '+first(e.other)+': '+m(e.amt)+' (written '+m(e.should)+')';
  if(e.what==='WANTSCHECK')return first(e.other)+' wanted it on the paycheck';
+ if(e.what==='CHECKOUT')return by+' checked out '+first(e.other);
+ if(e.what==='ONCEPAY')return by+' paid '+first(e.other)+' '+m(e.amt)+' (owner approved)';
  if(e.what==='MOVE')return by+' moved '+m(e.amt)+': '+e.box;
  if(e.what==='STORE')return by+' store run '+m(e.amt)+' ('+e.note+')';
  if(e.what==='OPEN')return by+' finished the morning checklist';
@@ -531,8 +597,8 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612020319',lastChk=0;
-function busyTyping(){var a=document.activeElement;return a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA')}
+var APPV='202612022108',lastChk=0;
+function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
   if(m2&&m2[1]!==APPV&&m2[1]!=='__APPV__'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
