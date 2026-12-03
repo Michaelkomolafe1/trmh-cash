@@ -363,6 +363,8 @@ function collectCard(r,inClose){var self=r.name===S.me,k=esc(r.key),w=W();
  var h='<div class="card pcard '+stc+(r.clockedOut?' gone':'')+'"><div class="row"><span class="pn">'+esc(r.name)+'</span>';
  if(owes>0)h+='<span class="pill p-owes">owes '+md(owes)+'</span></div>';else if(left>=1)h+='<span class="pill p-gets">gets '+md(left)+'</span></div>';else h+='<span class="pill p-even">even</span></div>';
  if(!r.today)h+='<div class="sm">From '+esc(wk(r.day))+'</div>';
+ var ng=(r.noGrat||[]).filter(function(x){return typeof x==='object'});
+ if(ng.length)h+='<div class="sm" style="background:#FFF6DD;border-radius:8px;padding:6px 8px;margin:6px 0">⚠️ <b>Sales × 18% won\'t match.</b> No 18% on: '+ng.map(function(x){return 'table '+esc(x.t)+' '+md(x.a)+' ('+esc(x.why)+')'}).join(' · ')+'. Their 18% is right: it\'s in Non-cash tips.</div>';
  if(r.clockedOut)h+='<div class="sm"><b>Clocked out '+esc(r.clockedOut)+'</b></div>';
  if(r.tips!==null&&r.tips!==undefined)h+='<div class="sm">Shift report: Non-cash tips '+m(r.tips)+' − Cash sales '+m(r.cash)+'</div>';
  if((r.open||[]).length&&!(owes>0))return h+openLine(r)+cantOut(r)+'</div>';
@@ -419,7 +421,7 @@ function mathBox(r){if(r.tips===null||r.tips===undefined)return '';var d=Math.ro
  (hasG?R('18% gratuity',m(r.grat))+R('+ Card tips',m(ct)):'')+R((hasG?'= ':'')+'<b>Non-cash tips</b>','<b>'+m(r.tips)+'</b>',hasG)+R('− <b>Cash sales</b>','<b>'+m(r.cash)+'</b>')+
  '<div class="row" style="border-top:1px solid #0002;padding-top:6px"><span>'+(d<0?'They owe the house':'The house owes them')+'</span><span class="v">'+m(Math.abs(d))+' → <b>'+md(Math.round(Math.abs(d)))+'</b></span></div>'+
  '<div class="sm" style="margin-top:6px">Rounded to the dollar. Don\'t use Service charges or Gross sales: the 18% is already in Non-cash tips.'+
- '<br><b>The 18% is not on every check.</b> Comped (free) checks and checks with the gratuity taken off still count in Items, so <b>Items × 18% can come out higher</b> than their 18%. Non-cash tips is the real number.'+((r.noGrat||[]).length?'<br>No 18% today on table '+r.noGrat.map(esc).join(', ')+'.':'')+'</div></div>'}
+ '<br><b>The 18% is not on every check.</b> Comped (free) checks and checks with the gratuity taken off still count in Items, so <b>Items × 18% can come out higher</b>. Non-cash tips is the real number.'+(hasG&&r.grat>0?'<br>Sales that got the 18%: <b>'+m(r.grat/0.18)+'</b> × 18% = '+m(r.grat)+' ✓':'')+'</div></div>'}
 var HOWTO='<details class="more"><summary>How is this worked out?</summary><p class="sm">From the server\'s shift report: <b>Non-cash tips − Cash sales</b>, rounded to the dollar (49¢ down, 50¢ up).<br>Non-cash tips already has their 18% and card tips in it. <b>Don\'t add the Service charges line</b> (it has the 3% card fee, which is the restaurant\'s).<br>Below zero = they pay the house. Above zero = the house pays them at close.</p></details>';
 function oneV(){var r=rows().filter(function(x){return x.key===S.x.key})[0];if(!r)return '<button class="back" onclick="S.v=S.x.ret;draw()">‹ Back</button>';
  if(!S.x.cres)freshFor(S.x.key);
@@ -618,7 +620,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612031338',lastChk=0;
+var APPV='202612031351',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
