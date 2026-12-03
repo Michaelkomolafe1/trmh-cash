@@ -416,9 +416,9 @@ function mark(what,key){var r=rows().filter(function(x){return x.key===key})[0];
  call('wDo',[S.t,what,{key:key,name:r.name,amt:r.stillOwes||r.owes,note:note}],function(){toast(what==='left'?'Saved ✓ Carries to their next shift':'Saved');if(S.v==='one'){S.x.cres=null;S.v=S.x.ret||'collect'}draw()},{state:1})}
 function freshFor(key){if(S.x.freshKey===key)return;S.x.freshKey=key;S.x.checkedAt=null;load(true,true,function(){S.x.checkedAt=new Date();draw()})}
 function fresh(){var t=S.x.checkedAt;return '<div class="row" style="margin:6px 0 10px"><span class="sm">'+(t?'Square checked '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' ✓':'<span class="spin" style="display:inline-block;width:12px;height:12px;border-width:2px;vertical-align:-2px"></span> Checking Square…')+'</span><a href="#" class="sm" onclick="S.x.freshKey=null;freshFor(S.x.key||\'list\');return false">↻ Refresh</a></div>'}
-function mathBox(r){if(r.tips===null||r.tips===undefined)return '';var d=Math.round((r.tips-r.cash)*100)/100,hasG=r.grat!==null&&r.grat!==undefined,ct=hasG?Math.round((r.tips-r.grat)*100)/100:0,R=function(a,b,top){return '<div class="row"'+(top?' style="border-top:1px solid #0002;padding-top:6px"':'')+'><span>'+a+'</span><span class="v">'+b+'</span></div>'};
+function mathBox(r){if(r.tips===null||r.tips===undefined)return '';var tg=Number(r.togo||0),nct=Math.round((r.tips-tg)*100)/100,d=Math.round((r.tips-r.cash)*100)/100,hasG=r.grat!==null&&r.grat!==undefined,ct=hasG?Math.round((nct-r.grat)*100)/100:0,R=function(a,b,top){return '<div class="row"'+(top?' style="border-top:1px solid #0002;padding-top:6px"':'')+'><span>'+a+'</span><span class="v">'+b+'</span></div>'};
  return '<div class="card" style="background:var(--bg)"><div class="sm" style="margin-bottom:6px"><b>Same as their shift report</b> (TIP DETAILS)</div>'+
- (hasG?R('18% gratuity',m(r.grat))+R('+ Card tips',m(ct)):'')+R((hasG?'= ':'')+'<b>Non-cash tips</b>','<b>'+m(r.tips)+'</b>',hasG)+R('− <b>Cash sales</b>','<b>'+m(r.cash)+'</b>')+
+ (hasG?R('18% gratuity',m(r.grat))+R('+ Card tips',m(ct)):'')+R((hasG?'= ':'')+'<b>Non-cash tips</b>','<b>'+m(nct)+'</b>',hasG)+(tg>0?R('+ Takeout Fees <span class="sm">(theirs, in Service charges)</span>',m(tg)):'')+R('− <b>Cash sales</b>','<b>'+m(r.cash)+'</b>')+
  '<div class="row" style="border-top:1px solid #0002;padding-top:6px"><span>'+(d<0?'They owe the house':'The house owes them')+'</span><span class="v">'+m(Math.abs(d))+' → <b>'+md(Math.round(Math.abs(d)))+'</b></span></div>'+
  '<div class="sm" style="margin-top:6px">Rounded to the dollar. Don\'t use Service charges or Gross sales: the 18% is already in Non-cash tips.'+
  '<br><b>The 18% is not on every check.</b> Comped (free) checks and checks with the gratuity taken off still count in Items, so <b>Items × 18% can come out higher</b>. Non-cash tips is the real number.'+(function(){var ng=(r.noGrat||[]).filter(function(x){return typeof x==='object'}),base=hasG&&r.grat>0?Math.round(r.grat/0.18*100)/100:0,tot=base;if(!hasG)return '';
@@ -625,7 +625,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612031354',lastChk=0;
+var APPV='202612031433',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
