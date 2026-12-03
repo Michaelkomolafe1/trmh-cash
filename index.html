@@ -132,7 +132,7 @@ function openME(){if(isIOS())location.href='https://app.marginedge.com';
  else location.href='intent://#Intent;package=com.marginedge.app.android;S.browser_fallback_url='+encodeURIComponent('https://play.google.com/store/apps/details?id=com.marginedge.app.android')+';end'}
 function isOwner(){return OWNERS.indexOf(S.me)>=0}
 function rows(){return S.d.rows||[]}
-function needCollect(today){return rows().filter(function(r){return r.needCollect&&(!today||r.today)&&!r.left})}
+function needCollect(today){return rows().filter(function(r){return r.needCollect&&(!today||r.today)&&!(r.left&&r.today)})} // older days: still shows after 'can't collect', so the next shift collects it
 function outList(){return rows().filter(function(r){return r.today&&r.handled&&!r.out})}
 function blocking(){return outList().filter(function(r){return !r.notReady})}
 function bigB(fn,i,t,s,n,cls){return '<button class="big '+(cls||'')+'" onclick="'+fn+'"><span class="i">'+i+'</span><span>'+t+'<span class="s">'+s+'</span></span>'+(n?'<span class="n">'+n+'</span>':'')+'</button>'}
@@ -371,7 +371,7 @@ function collectCard(r,inClose){var self=r.name===S.me,k=esc(r.key),w=W();
  var fn=esc(first(r.name)),D=function(c,t,sub){return '<div class="do '+c+'">'+t+'</div>'+(sub?'<div class="dsub">'+sub+'</div>':'')},CO='<button class="btn" onclick="checkOut(\''+k+'\')">Check out ✓</button>';
  if(!inClose&&!r.clockedOut&&!self&&!(owes>0))return h+D('n','Still working','Check them out when they leave.')+cantOut(r)+'</div>';
  if(notHolder()&&(owes>0||(left>=1&&r.payNow>=W().min))){h+=D('n',esc(first(W().holder))+' has the envelope',owes>0?'Take over first (button above), then collect.':'Take over first to pay cash, or put it on the paycheck.');if(!(owes>0))h+='<button class="btn btn2" onclick="checkOut(\''+k+'\')">Put it on the paycheck ✓</button>';return h+cantOut(r)+'</div>'}
- if(owes>0){h+=D('o',self?'Hand in <b>'+md(owes)+'</b>':fn+' gives you <b>'+md(owes)+'</b>','Put it in today\'s envelope.')+'<button class="btn gbtn" onclick="S.x.key=\''+k+'\';S.x.solo='+(self?1:0)+';S.x.atClose='+(inClose?1:0)+';S.x.try=1;S.x.cres=null;S.x.ret=\''+(inClose?'flow':'collect')+'\';S.v=\'one\';draw()">'+(self?'Hand in my own cash':'Collect '+md(owes)+' from '+fn)+'</button>'}
+ if(owes>0){h+=D('o',self?'Hand in <b>'+md(owes)+'</b>':fn+' gives you <b>'+md(owes)+'</b>','Put it in today\'s envelope.')+'<button class="btn gbtn" onclick="S.x.key=\''+k+'\';S.x.solo='+(self?1:0)+';S.x.atClose='+(inClose?1:0)+';S.x.try=1;S.x.cres=null;S.x.ret=\''+(inClose?'flow':'collect')+'\';S.v=\'one\';draw()">'+(self?'Hand in my own cash':'Collect '+md(owes)+' from '+fn)+'</button>'+(r.today&&!self?'<button class="alt" onclick="mark(\'left\',\''+k+'\')">Can\'t collect now ▶ next person</button>':'')}
  else if(left>=1){
   if(self)h+=D('n','<b>'+md(left)+'</b> on your paycheck','You can\'t pay yourself.')+'<button class="btn" onclick="checkOut(\''+k+'\')">Check me out ✓</button>';
   else if(left<w.min)h+=D('n','<b>'+md(left)+'</b> on '+fn+'\'s paycheck','Under $'+w.min+' isn\'t paid in cash.')+CO;
@@ -382,7 +382,7 @@ function collectCard(r,inClose){var self=r.name===S.me,k=esc(r.key),w=W();
  return h+cantOut(r)+'</div>'}
 function cantOut(r){var k=esc(r.key),owes=r.got!==null?r.stillOwes:r.owes;if(!r.today)return '';
  return '<details class="more"><summary>Can\'t check them out?</summary>'+(owes>0&&!r.notReady?'<button class="btn btn2" onclick="mark(\'notReady\',\''+k+'\')">Their Square report isn\'t ready</button>':'')+
- (owes>0?'<button class="btn btn2" onclick="mark(\'left\',\''+k+'\')">They left without paying</button>':'<button class="btn btn2" onclick="checkOut(\''+k+'\',1)">They already left</button>')+'</details>'}
+ (owes>0?'<button class="btn btn2" onclick="mark(\'left\',\''+k+'\')">Can\'t collect now (they left or don\'t have it)</button>':'<button class="btn btn2" onclick="checkOut(\''+k+'\',1)">They already left</button>')+'</details>'}
 function notHolder(){var w=W();return !!(w.holder&&w.holder!==S.me&&!w.owner)}
 function holderBanner(){if(!notHolder())return '';var h=W().holder;return '<div class="res mid" style="font-size:17px;text-align:left">'+esc(first(h))+' has today\'s envelope. Cash goes to '+esc(first(h))+'.<button class="btn" onclick="startFlow(\'take\')">Take over from '+esc(first(h))+' ▶</button></div>'}
 function chkErr(){return W().chkErr?'<div class="chip mid">Couldn\'t check Square for open checks just now. Ask them to make sure all their checks are closed.</div>':''}
@@ -404,8 +404,10 @@ function collectV(){S.f=null;freshFor('list');var L=sortC(outList()),fk=S.x.focu
  return h+HOWTO}
 
 function mark(what,key){var r=rows().filter(function(x){return x.key===key})[0];if(!r)return;
- var q={left:first(r.name)+' left without paying '+md(r.stillOwes||r.owes)+'? It is saved and carries to their next shift.',notReady:'Square report not ready for '+first(r.name)+'? Ask them to close their checks and clock out, then collect.'}[what];
- if(!confirm(q))return;call('wDo',[S.t,what,{key:key,name:r.name,amt:r.stillOwes||r.owes}],function(){toast('Saved');draw()},{state:1})}
+ var note='';
+ if(what==='left'){note=prompt('Can\'t collect '+md(r.stillOwes||r.owes)+' from '+first(r.name)+' now.\nIt carries to their next shift. If it is not handed in by the end of next pay week, it comes off their paycheck.\n\nNote (optional): why?','');if(note===null)return}
+ else if(!confirm('Square report not ready for '+first(r.name)+'? Ask them to close their checks and clock out, then collect.'))return;
+ call('wDo',[S.t,what,{key:key,name:r.name,amt:r.stillOwes||r.owes,note:note}],function(){toast(what==='left'?'Saved ✓ Carries to their next shift':'Saved');if(S.v==='one'){S.x.cres=null;S.v=S.x.ret||'collect'}draw()},{state:1})}
 function freshFor(key){if(S.x.freshKey===key)return;S.x.freshKey=key;S.x.checkedAt=null;load(true,true,function(){S.x.checkedAt=new Date();draw()})}
 function fresh(){var t=S.x.checkedAt;return '<div class="row" style="margin:6px 0 10px"><span class="sm">'+(t?'Square checked '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' ✓':'<span class="spin" style="display:inline-block;width:12px;height:12px;border-width:2px;vertical-align:-2px"></span> Checking Square…')+'</span><a href="#" class="sm" onclick="S.x.freshKey=null;freshFor(S.x.key||\'list\');return false">↻ Refresh</a></div>'}
 function mathBox(r){if(r.tips===null||r.tips===undefined)return '';var d=Math.round((r.tips-r.cash)*100)/100;
@@ -429,6 +431,7 @@ function oneV(){var r=rows().filter(function(x){return x.key===S.x.key})[0];if(!
  if(S.x.try===2||S.x.diff)h+='<label>How much did they give you?</label><input id="amt" inputmode="decimal" placeholder="0.00" data-focus><button class="btn gbtn" onclick="saveCollect()">Save</button>';
  else h+='<button class="btn gbtn" style="font-size:22px;padding:20px" onclick="saveCollect('+ra+')">Got '+md(ra)+' ✓</button><button class="link" onclick="S.x.diff=1;draw()">They gave a different amount</button>';
  h+='<button class="link" onclick="wrongAmt()">Square\'s amount looks wrong</button>';
+ if(!S.x.solo)h+='<button class="btn btn2" style="margin-top:14px" onclick="mark(\'left\',\''+esc(r.key)+'\')">Can\'t collect now ▶ next person</button>';
  return h}
 function saveCollect(fixed){var v=fixed!==undefined?String(fixed):$('amt').value;S.x.diff=0;if(v===''){toast('Type how much they gave you',true);return}S.x.handed=Number(v);var r0=rows().filter(function(x){return x.key===S.x.key})[0];S.x.before=r0.got!==null?r0.stillOwes:r0.owes;
  call('wCollect',[S.t,S.x.key,v,S.x.try,!!S.x.solo,!!S.x.atClose],function(r){if(r.again){S.x.try=2;S.x.short=r.short;S.x.over=r.over;draw();return}S.x.cres=r;S.x.okd=0;draw()},{state:1})}
@@ -610,7 +613,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612022200',lastChk=0;
+var APPV='202612031320',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
