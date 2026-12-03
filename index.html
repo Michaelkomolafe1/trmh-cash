@@ -36,7 +36,7 @@ h2{font-size:23px;margin:4px 0 8px}.say{font-size:19px;margin:0 0 6px}
 .tot{font-size:26px;font-weight:800;text-align:center;margin-top:12px}
 .math{font-size:16px;line-height:1.7;background:#F3EEE7;border-radius:12px;padding:12px;margin-top:10px}
 .show{border:3px dashed var(--g);border-radius:14px;padding:14px;margin-top:12px}
-#toast{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));padding:14px 16px;border-radius:12px;color:#fff;font-weight:600;display:none;z-index:20}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));padding:14px 16px;border-radius:12px;color:#fff;font-weight:600;display:none;z-index:20;pointer-events:none}
 #busy{position:fixed;inset:0;background:#0003;display:none;align-items:center;justify-content:center;z-index:30}
 #busy div{background:#fff;padding:16px 22px;border-radius:12px;font-weight:600}
 .gox{min-height:calc(100vh - 110px);display:flex;flex-direction:column;justify-content:center;text-align:center;padding:10px 6px}
@@ -99,7 +99,7 @@ function load(fresh,quiet,then){S.loadErr=0;call(fresh?'wRefresh':'wState',[S.t]
 function retryV(){return '<div class="card" style="text-align:center"><p class="say">Can\'t connect right now.</p><p class="muted">Check the wifi or your phone signal.</p><div class="card" style="text-align:left"><b>App still not working?</b><div class="say" style="margin-top:6px">Put all server cash in <b>today\'s envelope</b>. Don\'t pay anyone and don\'t do store runs until the app works. Then do it in the app.</div></div><button class="btn" onclick="S.loadErr=0;NAMES?load(false):getNames()">Try again</button></div>'}
 function getNames(){call('appNames',[],function(n){NAMES=n;draw()},{quiet:1,fail:function(){S.loadErr=1;draw()}})}
 function go(v){S.v=v;try{history.pushState({v:v},'')}catch(e){}window.scrollTo(0,0);draw()}
-function home(){S.v='home';S.f=null;S.c=null;S.x.freshKey=null;S.x.focus=null;S.x.diff=0;try{history.pushState({v:'home'},'')}catch(e){}window.scrollTo(0,0);if(S.d&&S.d.w){draw();load(false,true)}else load(false,false)}
+function home(){S.v='home';S.f=null;S.c=null;S.x.freshKey=null;S.x.focus=null;S.x.diff=0;S.x.pickOther=0;try{history.pushState({v:'home'},'')}catch(e){}window.scrollTo(0,0);if(S.d&&S.d.w){draw();load(false,true)}else load(false,false)}
 window.addEventListener('popstate',function(){if(S.f){/* stay in the checklist */try{history.pushState({v:S.v},'')}catch(e){}return}S.v='home';draw()});
 try{history.replaceState({v:'home'},'')}catch(e){}
 function draw(){
@@ -175,7 +175,8 @@ function homeV(){
  var wait=needCollect(false).length;
  if(w.closed)h+='<div class="res okc">All done for today ✓<div class="sm">Closed by '+esc(first(w.closed.by))+' at '+esc(w.closed.at)+'</div></div>';
  var sug=null;
- if(!w.started)sug=['startFlow(\'first\')','🌅','Start the day','First time: count all the cash'];
+ if(w.holderOut&&w.holderOut.name!==S.me&&!w.owner)sug=['startFlow(\'take\')','🔁',first(w.holderOut.name)+' clocked out with today\'s envelope','Find it, count it, you carry it. Take over ▶'];
+ else if(!w.started)sug=['startFlow(\'first\')','🌅','Start the day','First time: count all the cash'];
  else if(!w.opened)sug=['startFlow(\'open\')','🌅','Start the day','Morning checklist: 2 to 3 counts',w.hourNow>=11];
  else if(!w.closed&&w.hourNow>=w.closeH-1)sug=['startFlow(\'close\')','🌙','Close for the night','Closing checklist ('+w.closeLabel+' close)'];
  else if(!w.closed&&outList().filter(function(r){return r.clockedOut}).length)sug=['go(\'collect\')','🧾','Check out a server or bartender','Someone clocked out'];
@@ -183,8 +184,8 @@ function homeV(){
  else if(!w.closed)h+='<div class="card"><b>You\'re open ✓</b><div class="muted">When anyone leaves: <b>Check out</b>. Buying something: <b>Store run</b>. '+esc(w.closeLabel)+': <b>Close for the night</b>.</div></div>';
  h+='<p class="muted" style="margin:14px 0 6px">Something else:</p>';
  if(w.started&&!w.opened)h+=''; else if(!w.started)h+='';
- h+=bigB('go(\'collect\')','🧾','Check out a server or bartender','When anyone leaves',outList().length);
- if(w.safe)h+=bigB('startStore()','🛒','Store run','Buying something for the restaurant',0);
+ if(!(sug&&sug[0]==="go('collect')"))h+=bigB('go(\'collect\')','🧾','Check out a server or bartender','When anyone leaves',outList().length);
+ if(w.safe||w.storeOK)h+=bigB('startStore()','🛒','Store run','Buying something for the restaurant',0);
  h+=bigB('startFlow(\'bar\')','🍸','New bartender','Count the drawer with them',0);
  if(w.safe)h+=bigB('startFlow(\'safe\')','🔐','Count the safe','Sealed envelopes and older tips',w.sealedN||0);
  h+=bigB('startFlow(\'take\')','🔁','Take over from another manager','Count today\'s envelope with them',0);
@@ -217,8 +218,7 @@ var FLOWS={
  open:[
   {id:'carry',kind:'count',box:'ENV',show:function(){return !!W().carry},t:"Yesterday's envelope was never sealed",say:function(){var c=W().carry||{};return 'Find the envelope '+(c.who?esc(first(c.who))+' had':'from the last shift')+(c.day?' ('+esc(c.day)+')':'')+'. Count the cash in it.'}},
   {id:'cseal',kind:'seal',show:function(){return !!W().carry||S.x.carrySeal}},
-  {id:'env',kind:'info',t:'Grab today\'s envelope',say:function(){return 'Take an empty envelope. Write <b>'+esc(new Date().toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))+'</b> on it.<br><br>This is <b>today\'s envelope</b>. Keep it on you all shift. Server cash goes in it. Nobody else holds it.'},btn:'I have it ▶'},
-  {id:'drawer',kind:'count',box:'DRAWER',bt:1,t:'Count the drawer with the bartender',say:'Get the bartender. Count every bill and coin in the drawer together. It should be $300.'},
+  {id:'drawer',kind:'count',box:'DRAWER',bt:1,t:'Count the drawer with the bartender',say:function(){return '<span class="sm">✉️ First grab an empty envelope and write <b>'+esc(new Date().toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))+'</b> on it. That\'s <b>today\'s envelope</b>: keep it on you all shift.</span><br><br>Get the bartender. Count every bill and coin in the drawer together. It should be $300.'}},
   {id:'fix',kind:'fix',show:function(){return !!W().fix}},
   {id:'ybag',kind:'count',box:'BAG',show:function(){return !!W().safe},t:'Count everything in the safe',say:'Count <b>ALL</b> the cash in the safe: the SAFE CASH bag, <b>every envelope</b>, and any loose cash. Put it all in the bag and throw the empty envelopes away. Even if an envelope is missing or wasn\'t sealed, just count what is there.'},
   {id:'older',kind:'older',show:function(){return W().safe&&(W().older||[]).length>0}},
@@ -260,7 +260,7 @@ function startFlow(mode,resume){var w=W();
  var lf=localFlow();if(resume&&lf&&lf.mode===mode){S.f.id=lf.id;S.x.outgoing=lf.outgoing;S.x.gone=lf.gone;S.x.old=lf.old}
  S.v='flow';try{history.pushState({v:'flow'},'')}catch(e){}if(mode==='close')load(true,false);else{draw();load(false,true)}}
 function nextShown(i){var L=FLOWS[S.f.mode];for(var k=i+1;k<L.length;k++)if(!L[k].show||L[k].show())return L[k];return L[L.length-1]}
-function next(){var L=FLOWS[S.f.mode],i=-1;L.forEach(function(s,k){if(s.id===S.f.id)i=k});
+function next(){localStorage.removeItem('trmh_cnt');var L=FLOWS[S.f.mode],i=-1;L.forEach(function(s,k){if(s.id===S.f.id)i=k});
  var n=nextShown(i);S.f.id=n.id;S.c=null;window.scrollTo(0,0);saveLocal();
  draw();
  if(S.f.mode==='open'||S.f.mode==='close')call('wDo',[S.t,'step',{mode:S.f.mode,step:n.id}],function(){var a=document.activeElement;if(!(a&&a.tagName==='INPUT'))draw()},{quiet:1,state:1})}
@@ -298,7 +298,9 @@ function whyV(box,off,id){var L=(WHY[box]||WHY.TOMORROW)[off<0?'s':'o'];S.x.whyI
  '<button class="link" onclick="var n=prompt(\'What happened?\');if(n)why(n)">Something else (type it)</button></div>'}
 function why(t){call('wDo',[S.t,'why',{id:S.x.whyId,note:t}],function(){toast('Thanks. Saved.')})}
 /* count screen: 1st try off -> "count again" (no amount). 2nd try saved; the math shows only after it's locked */
+function cntKey(){return W().day+'|'+S.me+'|'+(S.f&&S.f.mode)}
 function countV(st){var c=S.c&&S.c.id===st.id?S.c:(S.c={id:st.id,tryNo:1,res:null});
+ if(!c.res&&st.bt){try{var pc=JSON.parse(localStorage.getItem('trmh_cnt')||'null');if(pc&&pc.k===cntKey()&&pc.id===st.id){c.res=pc.res;S.x.bart=pc.bart}}catch(e){}}
  if(c.res){var r=c.res,h='<h2>'+esc(st.t)+'</h2>';
   if(r.first||r.should===null||r.should===undefined)h+='<div class="res okc">Saved ✓</div>';
   else if(!r.prob)h+='<div class="res okc">Matches ✓</div>';
@@ -312,7 +314,7 @@ function countV(st){var c=S.c&&S.c.id===st.id?S.c:(S.c={id:st.id,tryNo:1,res:nul
  h+='<p class="say">'+sayOf(st)+'</p>'+billsHTML(st.rec)+'<div class="stick"><div class="tot" id="tot">You counted $0.00</div><button class="btn" onclick="saveCount()">Save count</button></div>';
  return h}
 function btNames(){var o=[],w=W(),on=(w.onNow||[]),a=(w.bartenders||[]).concat(on,w.team||[],NAMES||[]);a.forEach(function(n){if(n&&o.indexOf(n)<0&&OWNERS.indexOf(n)<0)o.push(n)});return o}
-function agree(y){var c=S.c;call('wDo',[S.t,'ok',{id:c.res.id,yes:y}],function(){c.agreed=1;toast(y?'Thanks ✓':'Saved and reported.',!y);draw()})}
+function agree(y){var c=S.c;call('wDo',[S.t,'ok',{id:c.res.id,yes:y}],function(){c.agreed=1;localStorage.removeItem('trmh_cnt');toast(y?'Thanks ✓':'Saved and reported.',!y);draw()})}
 function saveCount(){var st=curStep(),t=sumB(),c=S.c;
  if(st.bt){var bv=$('bt')&&$('bt').value;if(!bv){toast('Pick the bartender first',true);return}S.x.bart=bv}
  if(!(t>0)&&!confirm('You counted $0. Is it empty?'))return;
@@ -323,7 +325,7 @@ function saveCount2(st,t,c){if(st.id==='carry'){S.x.carryAmt=t;S.x.carrySeal=1}
  call('wCount',[S.t,st.box,t,c.tryNo,S.f.mode==='take'?'takeover':(S.f.mode==='first'?'first day':S.f.mode),S.f.mode==='take'?other:(st.bt&&S.x.bart!=='__none'?S.x.bart:'')],function(r){
   if(r.again){c.tryNo=2;window.scrollTo(0,0);draw();return}
   if(!r.prob&&(!st.bt||S.x.bart==='__none')){toast(r.first||r.should===null||r.should===undefined?'Saved ✓':'Matches ✓');next();return}
-  c.res=r;window.scrollTo(0,0);draw()},{state:1})}
+  c.res=r;if(st.bt&&S.x.bart!=='__none'){try{localStorage.setItem('trmh_cnt',JSON.stringify({k:cntKey(),id:st.id,res:r,bart:S.x.bart}))}catch(e){}}window.scrollTo(0,0);draw()},{state:1})}
 function spareFirstV(){var a=W().allCount||0,left=Math.max(0,Math.round((a-300)*100)/100);
  return '<h2>Put the rest in the bag</h2><p class="say">Get a zipper bag. Write <b>SAFE CASH</b> on it. Put '+(left>0?'the <b>'+m(left)+'</b> that is left':'any store receipts')+' in it. It goes in the safe.</p><button class="btn" onclick="saveFirst(0)">Done</button>';
  return '<h2>Fill the SPARE CASH envelope</h2><p class="say">From what\'s left, put <b>'+m(Math.min(200,left))+'</b> in an envelope. Write <b>SPARE CASH</b> on it. Then tap Save.</p><input id="amt" inputmode="decimal" value="'+Math.min(200,left)+'" data-focus><button class="btn" onclick="saveFirst($(\'amt\').value)">Save</button>'}
@@ -334,7 +336,8 @@ function fixV(){var f=W().fix;if(!f)return '<p class="muted">Nothing to fix.</p>
  else if(f.from)h+='<p class="say">The drawer is missing <b>'+m(f.amt)+'</b>. Take <b>'+m(f.amt)+'</b> from '+(f.from==='ENV'?'<b>today\'s envelope</b>':'the <b>SAFE CASH bag</b> in the safe')+' and put it in the drawer.</p>';
  else h+='<p class="say">The drawer is missing <b>'+m(f.amt)+'</b> and there isn\'t enough cash to fill it. Leave it as it is. It has been reported.</p>';
  return h+'<button class="btn" onclick="doAct(\'fixDrawer\')">Done</button>'}
-function whoV(){var L=(NAMES||[]).filter(function(n){return n!==S.me&&OWNERS.indexOf(n)<0});
+function whoV(){var L=(NAMES||[]).filter(function(n){return n!==S.me&&OWNERS.indexOf(n)<0}),hd=W().holder;
+ if(hd&&hd!==S.me&&!S.x.pickOther){S.x.hd=hd;var f=esc(first(hd));return '<h2>Take over from '+f+'</h2><p class="say">'+f+' has today\'s envelope. Ask '+f+' to stay while you count it together. It takes 5 minutes.</p>'+(W().holderOut?'<div class="res mid">'+f+' clocked out at '+esc(W().holderOut.at)+'.</div>':'')+'<button class="btn gbtn" onclick="S.x.outgoing=S.x.hd;S.x.gone=false;next()">'+f+' is here ▶</button><button class="btn btn2" onclick="S.x.outgoing=S.x.hd;S.x.gone=true;next()">'+f+' already left ▶</button><button class="link" onclick="S.x.pickOther=1;draw()">Someone else had it</button>'}
  return '<h2>Who are you taking over from?</h2><p class="say">Ask them to stay while you count. It takes 5 minutes.</p><select id="og"><option value="">Pick their name</option>'+L.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select>'+
  '<label class="chk"><input type="checkbox" id="gone"> They already left</label><button class="btn" onclick="pickWho()">Next</button>'}
 function pickWho(){var o=$('og').value;if(!o){toast('Pick their name',true);return}S.x.outgoing=o;S.x.gone=$('gone').checked;next()}
@@ -529,20 +532,22 @@ function storeOpen(){try{var k=JSON.parse(localStorage.getItem('trmh_store')||'n
 function startStore(back){S.f=null;var k=null;try{k=JSON.parse(localStorage.getItem('trmh_store')||'null')}catch(e){}S.x.st=k&&k.me===S.me?k:{s:1};if(back&&S.x.st.s===3)S.x.st.s=4;go('store')}
 function saveStore(){if(S.x.st&&S.x.st.s>=3){var k=S.x.st;k.me=S.me;localStorage.setItem('trmh_store',JSON.stringify(k))}else localStorage.removeItem('trmh_store')}
 function storeV(){var st=S.x.st||(S.x.st={s:1}),h='<button class="back" onclick="home()">‹ Back</button>';
- if(st.s===1)return h+'<div class="step">Step 1 of 4</div><h2>Store run</h2><label>What are you buying?</label><input id="what" style="font-size:18px" placeholder="Eggs and milk, Kroger" data-focus><label>About how much will it cost?</label><p class="sm" style="margin:2px 0 6px">You must guess before you go. Round up (about $35 → type 40). You fix it with the receipt when you get back.</p><input id="amt" inputmode="decimal" placeholder="40"><button class="btn" onclick="storeCheck()">Next</button>'+stuck();
+ if(st.s===1)return h+'<div class="step">Step 1 of 3</div><h2>Store run</h2><label>What are you buying?</label><input id="what" style="font-size:18px" placeholder="Eggs and milk, Kroger" data-focus><label>About how much will it cost?</label><p class="sm" style="margin:2px 0 6px">You must guess before you go. Round up (about $35 → type 40). You fix it with the receipt when you get back.</p><input id="amt" inputmode="decimal" placeholder="40"><button class="btn" onclick="storeCheck()">Next</button>'+stuck();
  if(st.s===2){if(!st.from)return h+'<h2>Not enough cash in the safe</h2><div class="res bad">There isn\'t enough cash in the safe for this.</div><p class="say">Don\'t buy it with restaurant cash. It has been reported.</p><button class="btn" onclick="home()">OK</button>';
   if(false)return h+'<div class="step">Step 2 of 4</div><h2>Take the cash from the drawer</h2><p class="say">Take <b>'+m(st.amt)+'</b> from the drawer and tell the bartender.</p><div class="res mid">It must be back in the drawer by close tonight. If it can\'t be, don\'t take it: tap Back.</div><button class="btn gbtn" onclick="storeTake()">I took '+m(st.amt)+'</button>'+stuck();
-  return h+'<div class="step">Step 2 of 4</div><h2>Take the cash</h2><p class="say">Take <b>'+m(st.amt)+'</b> from the <b>SAFE CASH bag</b>.</p><button class="btn gbtn" onclick="storeTake()">I took '+m(st.amt)+'</button>'+stuck()}
+  var G=W().storeGivers||[];
+  if(!W().safe&&G.length)return h+'<div class="step">Step 2 of 3</div><h2>Get the cash from the safe</h2><p class="say">Ask <b>'+G.map(function(n){return esc(first(n))}).join('</b> or <b>')+'</b> to take <b>'+m(st.amt)+'</b> from the <b>SAFE CASH bag</b> and hand it to you. Keep the receipt. When you\'re back, tap <b>Back from the store</b>.</p>'+G.map(function(n,i){return '<button class="btn gbtn" onclick="storeTake('+i+')">'+esc(first(n))+' gave me '+m(st.amt)+'</button>'}).join('')+stuck();
+  return h+'<div class="step">Step 2 of 3</div><h2>Take the cash</h2><p class="say">Take <b>'+m(st.amt)+'</b> from the <b>SAFE CASH bag</b>. Keep the receipt. When you\'re back, open the app and tap <b>Back from the store</b>.</p><button class="btn gbtn" onclick="storeTake()">I took '+m(st.amt)+'</button>'+stuck()}
  if(st.s===3)return h+'<div class="step">Step 3 of 4</div><h2>Go buy it</h2><p class="say">'+esc(st.what)+'. Keep the receipt. When you\'re back, tap below.</p><button class="btn" onclick="S.x.st.s=4;saveStore();draw()">I\'m back with the receipt</button>'+stuck();
- return h+'<div class="step">Step 4 of 4</div><h2>Save the receipt</h2><label>How much did you spend? (receipt total)</label><input id="amt" inputmode="decimal" value="" placeholder="'+st.amt+'" data-focus>'+
-  '<p class="say">You took '+m(st.amt)+'. Put the change back in '+(st.from==='DRAWER'?'the drawer':'the SAFE CASH bag')+'.</p>'+
+ return h+'<div class="step">Step 3 of 3</div><h2>Save the receipt</h2><label>How much did you spend? (receipt total)</label><input id="amt" inputmode="decimal" value="" placeholder="'+st.amt+'" data-focus>'+
+  '<p class="say">You took '+m(st.amt)+'. '+(st.giver?'Give the change to <b>'+esc(first(st.giver))+'</b> (or Chef/Lisa) to put back in the safe.':'Put the change back in the SAFE CASH bag.')+'</p>'+
   '<button class="btn btn2" onclick="openME()">📸 Open MarginEdge</button>'+
-  '<label class="chk"><input type="checkbox" id="c1"> I took a photo in MarginEdge and put the paper receipt in the Receipts folder</label>'+
-  '<button class="btn gbtn" onclick="storeSave()">Save</button>'+stuck()}
-function storeTake(){var st=S.x.st;call('wDo',[S.t,'storeTake',{amt:st.amt,what:st.what}],function(r){if(r.none){st.from=null;draw();return}st.id=r.id;st.from=r.from;st.s=3;saveStore();draw()},{state:1})}
+  '<p class="sm">Take a photo of the receipt in MarginEdge, then put the paper receipt in the Receipts folder.</p>'+
+  '<button class="btn gbtn" onclick="storeSave()">Photo taken + receipt in folder ✓ Save</button>'+stuck()}
+function storeTake(gi){var st=S.x.st,G=W().storeGivers||[],gv=gi===undefined?'':(G[gi]||'');if(gv)st.giver=gv;call('wDo',[S.t,'storeTake',{amt:st.amt,what:st.what,giver:gv}],function(r){if(r.none){st.from=null;draw();return}st.id=r.id;st.from=r.from;st.s=3;saveStore();toast('Go buy it ✓ Keep the receipt.');home()},{state:1})}
 function storeCheck(){var a=$('amt').value,w=$('what').value.trim();if(!w){toast('Write what you are buying',true);return}if(!a||!(Number(a)>0)){toast('Guess how much first. Round up. You can\'t go without a number.',true);$('amt').focus();return}
  call('wDo',[S.t,'storeCheck',{amt:a}],function(r){S.x.st={s:2,amt:Number(a),what:w,from:r.from};draw()})}
-function storeSave(){var st=S.x.st,a=$('amt').value;if(a===''){toast('Type the receipt total',true);return}if(!$('c1').checked){toast('Check the box first',true);return}
+function storeSave(){var st=S.x.st,a=$('amt').value;if(a===''){toast('Type the receipt total',true);return}
  call('wDo',[S.t,'storeDone',{id:st.id,amt:a,me:1,paper:1}],function(){toast('Saved ✓');S.x.st=null;localStorage.removeItem('trmh_store');home()},{state:1})}
 
 /* ---------- OWNER: Today at a glance ---------- */
@@ -601,7 +606,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612022129',lastChk=0;
+var APPV='202612022148',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
