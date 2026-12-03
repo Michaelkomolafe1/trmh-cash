@@ -380,7 +380,7 @@ function collectCard(r,inClose){var self=r.name===S.me,k=esc(r.key),w=W();
   else if(r.payNow>=w.min)h+=D('g','Give '+fn+' <b>'+md(r.payNow)+'</b> cash',(r.payNow<left-0.5?'The other '+md(left-r.payNow)+' goes on the paycheck. ':'')+'From today\'s envelope.')+'<button class="btn gbtn" onclick="payGo(\''+k+'\','+r.payNow+',\'ENV\')">Hand '+fn+' '+md(r.payNow)+' ✓</button><button class="alt" onclick="wantsCheck(\''+k+'\')">'+fn+' wants it on the paycheck</button>';
   else h+=D('n','<b>'+md(left)+'</b> on '+fn+'\'s paycheck','Not enough cash in the envelope right now.')+CO;
  } else h+=D('n','Nothing to hand over','')+'<button class="btn" onclick="checkOut(\''+k+'\')">Check out ✓ (nothing to hand over)</button>';
- return h+cantOut(r)+'</div>'}
+ return h+(r.tips!==null&&r.tips!==undefined?'<details class="more"><summary>See the math (same as their shift report)</summary>'+mathBox(r)+'</details>':'')+cantOut(r)+'</div>'}
 function cantOut(r){var k=esc(r.key),owes=r.got!==null?r.stillOwes:r.owes;if(!r.today)return '';
  return '<details class="more"><summary>Can\'t check them out?</summary>'+(owes>0&&!r.notReady?'<button class="btn btn2" onclick="mark(\'notReady\',\''+k+'\')">Their Square report isn\'t ready</button>':'')+
  (owes>0?'<button class="btn btn2" onclick="mark(\'left\',\''+k+'\')">Can\'t collect now (they left or don\'t have it)</button>':'<button class="btn btn2" onclick="checkOut(\''+k+'\',1)">They already left</button>')+'</details>'}
@@ -419,7 +419,7 @@ function mathBox(r){if(r.tips===null||r.tips===undefined)return '';var d=Math.ro
  (hasG?R('18% gratuity',m(r.grat))+R('+ Card tips',m(ct)):'')+R((hasG?'= ':'')+'<b>Non-cash tips</b>','<b>'+m(r.tips)+'</b>',hasG)+R('− <b>Cash sales</b>','<b>'+m(r.cash)+'</b>')+
  '<div class="row" style="border-top:1px solid #0002;padding-top:6px"><span>'+(d<0?'They owe the house':'The house owes them')+'</span><span class="v">'+m(Math.abs(d))+' → <b>'+md(Math.round(Math.abs(d)))+'</b></span></div>'+
  '<div class="sm" style="margin-top:6px">Rounded to the dollar. Don\'t use Service charges or Gross sales: the 18% is already in Non-cash tips.'+
- ((r.noGrat||[]).length?'<br><b>Items × 18% will come out higher:</b> no 18% on table '+r.noGrat.map(esc).join(', ')+'. Comped (free) checks also count in Items with no 18%.':'<br>Items × 18% can come out higher if a check was comped or had no 18%.')+'</div></div>'}
+ '<br><b>The 18% is not on every check.</b> Comped (free) checks and checks with the gratuity taken off still count in Items, so <b>Items × 18% can come out higher</b> than their 18%. Non-cash tips is the real number.'+((r.noGrat||[]).length?'<br>No 18% today on table '+r.noGrat.map(esc).join(', ')+'.':'')+'</div></div>'}
 var HOWTO='<details class="more"><summary>How is this worked out?</summary><p class="sm">From the server\'s shift report: <b>Non-cash tips − Cash sales</b>, rounded to the dollar (49¢ down, 50¢ up).<br>Non-cash tips already has their 18% and card tips in it. <b>Don\'t add the Service charges line</b> (it has the 3% card fee, which is the restaurant\'s).<br>Below zero = they pay the house. Above zero = the house pays them at close.</p></details>';
 function oneV(){var r=rows().filter(function(x){return x.key===S.x.key})[0];if(!r)return '<button class="back" onclick="S.v=S.x.ret;draw()">‹ Back</button>';
  if(!S.x.cres)freshFor(S.x.key);
@@ -544,8 +544,8 @@ function storeOpen(){try{var k=JSON.parse(localStorage.getItem('trmh_store')||'n
 function startStore(back){S.f=null;var k=null;try{k=JSON.parse(localStorage.getItem('trmh_store')||'null')}catch(e){}S.x.st=k&&k.me===S.me?k:{s:1};if(back&&S.x.st.s===3)S.x.st.s=4;go('store')}
 function saveStore(){if(S.x.st&&S.x.st.s>=3){var k=S.x.st;k.me=S.me;localStorage.setItem('trmh_store',JSON.stringify(k))}else localStorage.removeItem('trmh_store')}
 function storeV(){var st=S.x.st||(S.x.st={s:1}),h='<button class="back" onclick="home()">‹ Back</button>';
- if(st.s===1)return h+'<div class="step">Step 1 of 3</div><h2>Store run</h2><label>What are you buying?</label><input id="what" style="font-size:18px" placeholder="Eggs and milk, Kroger" data-focus><label>About how much will it cost?</label><p class="sm" style="margin:2px 0 6px">You must guess before you go. Round up (about $35 → type 40). You fix it with the receipt when you get back.</p><input id="amt" inputmode="decimal" placeholder="40"><button class="btn" onclick="storeCheck()">Next</button>'+stuck();
- if(st.s===2){if(!st.from)return h+'<h2>Not enough cash in the safe</h2><div class="res bad">There isn\'t enough cash in the safe for this.</div><p class="say">Don\'t buy it with restaurant cash. It has been reported.</p><button class="btn" onclick="home()">OK</button>';
+ if(st.s===1)return h+'<div class="step">Step 1 of 3</div><h2>Store run</h2><label>What are you buying?</label><input id="what" style="font-size:18px" placeholder="Eggs and milk, Kroger" value="'+esc(st.what||'')+'" data-focus><label>About how much will it cost?</label><p class="sm" style="margin:2px 0 6px">You must guess before you go. Round up (about $35 → type 40). You fix it with the receipt when you get back.</p><input id="amt" inputmode="decimal" placeholder="40"><button class="btn" onclick="storeCheck()">Next</button>'+stuck();
+ if(st.s===2){if(!st.from)return h+'<h2>Not enough cash in the safe</h2><div class="res bad">The SAFE CASH bag only has <b>'+md(st.avail||0)+'</b>. You asked for '+md(st.amt)+'.</div><p class="say">Don\'t take it from the drawer or today\'s envelope. The owner has been told.</p>'+((st.avail||0)>=1?'<button class="btn gbtn" onclick="S.x.st={s:1,what:\''+esc(st.what).replace(/\'/g,'')+'\'};draw()">Change the amount</button>':'')+'<button class="btn btn2" onclick="S.x.st=null;home()">OK, go home</button>';
   if(false)return h+'<div class="step">Step 2 of 4</div><h2>Take the cash from the drawer</h2><p class="say">Take <b>'+m(st.amt)+'</b> from the drawer and tell the bartender.</p><div class="res mid">It must be back in the drawer by close tonight. If it can\'t be, don\'t take it: tap Back.</div><button class="btn gbtn" onclick="storeTake()">I took '+m(st.amt)+'</button>'+stuck();
   var G=W().storeGivers||[];
   if(!W().safe&&G.length)return h+'<div class="step">Step 2 of 3</div><h2>Get the cash from the safe</h2><p class="say">Ask <b>'+G.map(function(n){return esc(first(n))}).join('</b> or <b>')+'</b> to take <b>'+m(st.amt)+'</b> from the <b>SAFE CASH bag</b> and hand it to you. Keep the receipt. When you\'re back, tap <b>Back from the store</b>.</p>'+G.map(function(n,i){return '<button class="btn gbtn" onclick="storeTake('+i+')">'+esc(first(n))+' gave me '+m(st.amt)+'</button>'}).join('')+stuck();
@@ -558,7 +558,7 @@ function storeV(){var st=S.x.st||(S.x.st={s:1}),h='<button class="back" onclick=
   '<button class="btn gbtn" onclick="storeSave()">Photo taken + receipt in folder ✓ Save</button>'+stuck()}
 function storeTake(gi){var st=S.x.st,G=W().storeGivers||[],gv=gi===undefined?'':(G[gi]||'');if(gv)st.giver=gv;call('wDo',[S.t,'storeTake',{amt:st.amt,what:st.what,giver:gv}],function(r){if(r.none){st.from=null;draw();return}st.id=r.id;st.from=r.from;st.s=3;saveStore();toast('Go buy it ✓ Keep the receipt.');home()},{state:1})}
 function storeCheck(){var a=$('amt').value,w=$('what').value.trim();if(!w){toast('Write what you are buying',true);return}if(!a||!(Number(a)>0)){toast('Guess how much first. Round up. You can\'t go without a number.',true);$('amt').focus();return}
- call('wDo',[S.t,'storeCheck',{amt:a}],function(r){S.x.st={s:2,amt:Number(a),what:w,from:r.from};draw()})}
+ call('wDo',[S.t,'storeCheck',{amt:a}],function(r){S.x.st={s:2,amt:Number(a),what:w,from:r.from,avail:r.avail};draw()})}
 function storeSave(){var st=S.x.st,a=$('amt').value;if(a===''){toast('Type the receipt total',true);return}
  call('wDo',[S.t,'storeDone',{id:st.id,amt:a,me:1,paper:1}],function(){toast('Saved ✓');S.x.st=null;localStorage.removeItem('trmh_store');home()},{state:1})}
 
@@ -618,7 +618,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612031331',lastChk=0;
+var APPV='202612031338',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
