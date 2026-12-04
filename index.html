@@ -380,6 +380,7 @@ function collectCard(r,inClose){var self=r.name===S.me,k=esc(r.key),w=W();
  else if(left>=1){
   if(self)h+=D('n','<b>'+md(left)+'</b> on your paycheck','You can\'t pay yourself.')+'<button class="btn" onclick="checkOut(\''+k+'\')">Check me out ✓</button>';
   else if(left<w.min)h+=D('n','<b>'+md(left)+'</b> on '+fn+'\'s paycheck','Under $'+w.min+' isn\'t paid in cash.')+CO;
+  else if(r.gone)h+=D('n','<b>'+md(left)+'</b> on '+fn+'\'s paycheck',fn+' already left'+(r.clockedOut?' ('+esc(r.clockedOut)+')':'')+'. Cash only goes to people who are here.')+CO;
   else if(inClose)h+=D('g',fn+' gets <b>'+md(left)+'</b>','You pay it on the Pay screen.')+CO;
   else if(r.payNow>=w.min)h+=D('g','Give '+fn+' <b>'+md(r.payNow)+'</b> cash',(r.payNow<left-0.5?'The other '+md(left-r.payNow)+' goes on the paycheck. ':'')+'From today\'s envelope.')+'<button class="btn gbtn" onclick="payGo(\''+k+'\','+r.payNow+',\'ENV\')">Hand '+fn+' '+md(r.payNow)+' ✓</button><button class="alt" onclick="wantsCheck(\''+k+'\')">'+fn+' wants it on the paycheck</button>';
   else h+=D('n','<b>'+md(left)+'</b> on '+fn+'\'s paycheck','Not enough cash in the envelope right now.')+CO;
@@ -410,14 +411,14 @@ function checkOut(key,gone,force){var r=rows().filter(function(x){return x.key==
 
 /* owner 12/4: older money the house owes someone. Shown only when they leave (after today's settle). Envelope first (whoever has it), safe only for Chef/Lisa, any time later today. */
 function olderOf(n){return (W().older||[]).filter(function(o){return o.name===n})}
-function olderLeaving(){var seen={},out=[];(W().older||[]).forEach(function(o){if(seen[o.name]||!o.gone)return;var t=rows().filter(function(r){return r.today&&r.name===o.name})[0];if(t&&t.handled&&!t.out)return;seen[o.name]=1;out.push(o.name)});return out}
+function olderLeaving(){var seen={},out=[];(W().older||[]).forEach(function(o){if(seen[o.name]||!o.gone||!o.here)return;var t=rows().filter(function(r){return r.today&&r.name===o.name})[0];if(t&&t.handled&&!t.out)return;seen[o.name]=1;out.push(o.name)});return out}
 function olderCard(n,safeOnly){var w=W(),L=olderOf(n);if(!L.length)return '';var tot=Math.round(L.reduce(function(a,o){return a+o.left},0)*100)/100,fn=esc(first(n)),en=encodeURIComponent(n);
  var h='<div class="card pcard st-gets"><div class="row"><span class="pn">'+esc(n)+'</span><span class="pill p-gets">House pays '+md(tot)+'</span></div>'+
   '<div class="do g">The house still owes '+fn+' <b>'+md(tot)+'</b> from earlier days</div><div class="dsub">'+L.map(function(o){return esc(wk(o.day))+' '+md(o.left)}).join(' · ')+'</div>';
  if(n===S.me)return h+'<div class="muted">You can\'t pay yourself. It goes on your paycheck.</div></div>';
  var env=safeOnly||notHolder()?0:Math.floor(Math.min(tot,w.envOlderCap||0));if(env<w.min)env=0;
  if(env)h+='<button class="btn gbtn" onclick="payOlder(\''+en+'\','+env+',\'ENV\')">Give '+fn+' '+md(env)+' from today\'s envelope ✓</button>';
- var sv=0;if(false){sv=Math.floor(Math.min(tot-env,w.safeSpare||0));if(sv<w.min)sv=0;if(sv)h+='<button class="btn '+(env?'btn2':'gbtn')+'" onclick="payOlder(\''+en+'\','+sv+',\'BAG\')">Give '+fn+' '+md(sv)+' from the safe 🔐</button><div class="sm">Only Chef and Lisa see this. The safe keeps $500. You can also do it later today, after everyone else is paid.</div>'}
+ var sv=0;if(w.safe&&!safeOnly){sv=Math.floor(Math.min(tot-env,w.safeSpare||0));if(sv<w.min)sv=0;if(sv)h+='<button class="btn '+(env?'btn2':'gbtn')+'" onclick="payOlder(\''+en+'\','+sv+',\'BAG\')">Give '+fn+' '+md(sv)+' from the safe 🔐</button><div class="sm">Only Chef and Lisa see this. The safe always keeps $500.</div>'}
  var rest=Math.round((tot-env-sv)*100)/100;
  h+=(env||sv)?(rest>=1?'<div class="sm">The other <b>'+md(rest)+'</b> goes on Monday\'s paycheck.</div>':''):'<div class="chip mid">No cash for this right now. <b>'+md(tot)+'</b> goes on Monday\'s paycheck.</div>';
  return h+'</div>'}
@@ -511,6 +512,7 @@ function payV(){var L=payList(),bag=cashIn(),h='<h2>Pay people</h2><div class="r
  L.forEach(function(r){var p=payState(r);h+='<div class="card"><div class="row"><span class="pn">'+esc(r.name)+'</span>'+(p.done?'':'<span class="v">'+md(p.give)+'</span>')+'</div>';
   if(p.done)h+='<div class="chip '+(/Paid/.test(p.msg)?'okc':'mid')+'">'+esc(p.msg)+(/Paid/.test(p.msg)&&p.left>=0.01?' · '+m(p.left)+' on paycheck':'')+'</div>';
   if(r.tips!==null&&r.tips!==undefined&&!r.paid)h+='<div class="sm">Shift report: Non-cash tips '+m(r.tips)+' − Cash sales '+m(r.cash)+' = '+m(Math.round((r.tips-r.cash)*100)/100)+'</div>';
+  if(!p.done&&r.gone){h+='<div class="chip mid">Left'+(r.clockedOut?' at '+esc(r.clockedOut):'')+'. No cash: it goes on the paycheck.</div></div>';return}
   if(!p.done){open++;var pf=esc(first(r.name));h+='<div class="do g">Give '+pf+' <b>'+md(p.give)+'</b> cash</div>'+(Math.round(p.left)-p.give>=1?'<div class="dsub">The other '+md(Math.round(p.left)-p.give)+' goes on the paycheck.</div>':'')+'<button class="btn gbtn" onclick="payGo(\''+esc(r.key)+'\','+p.give+',\'ENV\')">Hand '+pf+' '+md(p.give)+' ✓</button><div class="half"><button class="btn btn2" onclick="notHere(\''+esc(r.key)+'\')">'+pf+' isn\'t here</button><button class="btn btn2" onclick="wantsCheck(\''+esc(r.key)+'\')">Wants it on paycheck</button></div>'}
   h+='</div>'});
  return h+'<button class="btn" '+(open?'disabled':'')+' onclick="next()">Next</button>'+(open?'<p class="sm">Tap one button for everyone above.</p>':'')}
@@ -670,7 +672,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612041738',lastChk=0;
+var APPV='202612041742',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -686,7 +688,7 @@ var APPV='202612041738',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612041738'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612041742'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
  if(!S.f&&!busyTyping()&&S.v==='home')load(false,true)}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){lastChk=0;autoFresh()}});
 window.addEventListener('focus',function(){autoFresh()});
