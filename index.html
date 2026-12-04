@@ -110,7 +110,7 @@ function draw(){
  $('who').textContent=first(S.me);hb.style.display='';
  if(S.f){hb.textContent='Exit';hb.onclick=function(){if(confirm('Leave this checklist? You can come back to it.'))home()}}else{hb.textContent='Sign out';hb.onclick=function(){if(confirm('Sign out?'))out()}}
  if(!S.d||!S.d.w){if(S.loadErr){a.innerHTML=retryV();return}a.innerHTML='<p class="muted">Loading…</p>';if(!S.loading){S.loading=1;load(false,false,function(){S.loading=0;draw()})}return}
- var V={home:homeV,flow:flowV,collect:collectV,one:oneV,store:storeV,owner:ownerV,fixp:fixpV,payone:payoneV};
+ var V={home:homeV,flow:flowV,collect:collectV,one:oneV,oldersafe:olderSafeV,store:storeV,owner:ownerV,fixp:fixpV,payone:payoneV};
  var gq=(S.x.gotQ||[]).filter(function(q){return !q.done})[0];
  a.innerHTML=gq?gotFull(gq):(V[S.v]||homeV)();a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade');
  var f=a.querySelector('[data-focus]');if(f)setTimeout(function(){f.focus()},60);
@@ -189,7 +189,8 @@ function homeV(){
  if(!(sug&&sug[0]==="go('collect')"))h+=bigB('go(\'collect\')','🧾','Check out a server or bartender','When anyone leaves',outList().length);
  if(w.safe||w.storeOK)h+=bigB('startStore()','🛒','Store run','Buying something for the restaurant',0);
  h+=bigB('startFlow(\'bar\')','🍸','New bartender','Count the drawer with them',0);
- if(w.safe)h+=bigB('startFlow(\'safe\')','🔐','Count the safe','Sealed envelopes and older tips',w.sealedN||0);
+ if(w.safe)h+=bigB('startFlow(\'safe\')','🔐','Count the safe','Sealed envelopes',w.sealedN||0);
+ if(w.safe&&(w.safeSpare||0)>=w.min&&(w.older||[]).some(function(o){return o.worked}))h+=bigB('go(\'oldersafe\')','💵','Pay older tips from the safe','Anyone who worked today and is still owed',(function(){var s={};(w.older||[]).forEach(function(o){if(o.worked)s[o.name]=1});return Object.keys(s).length})());
  h+=bigB('startFlow(\'take\')','🔁','Take over from another manager','Count today\'s envelope with them',0);
  if(w.started&&!w.closed&&!(sug&&/close/.test(sug[0])))h+=bigB('startFlow(\'close\')','🌙','Close for the night','Closing checklist',0);
  if(w.started&&!w.opened&&!(sug&&/open/.test(sug[0])))h+=bigB('startFlow(\'open\')','🌅','Start the day','Morning checklist',0);
@@ -396,13 +397,35 @@ function checkOut(key,gone,force){var r=rows().filter(function(x){return x.key==
  if(force&&!confirm(first(r.name)+' can\'t close the open check? They can still check out. It is saved and reported.'))return;
  call('wDo',[S.t,'checkout',{key:key,name:r.name,gone:gone?1:0,force:force?1:0}],function(){toast(first(r.name)+' checked out ✓');draw()},{state:1})}
 
+/* owner 12/4: older money the house owes someone. Shown only when they leave (after today's settle). Envelope first (whoever has it), safe only for Chef/Lisa, any time later today. */
+function olderOf(n){return (W().older||[]).filter(function(o){return o.name===n})}
+function olderLeaving(){var seen={},out=[];(W().older||[]).forEach(function(o){if(seen[o.name]||!o.gone)return;var t=rows().filter(function(r){return r.today&&r.name===o.name})[0];if(t&&t.handled&&!t.out)return;seen[o.name]=1;out.push(o.name)});return out}
+function olderCard(n,safeOnly){var w=W(),L=olderOf(n);if(!L.length)return '';var tot=Math.round(L.reduce(function(a,o){return a+o.left},0)*100)/100,fn=esc(first(n)),en=encodeURIComponent(n);
+ var h='<div class="card pcard st-gets"><div class="row"><span class="pn">'+esc(n)+'</span><span class="pill p-gets">owed '+md(tot)+'</span></div>'+
+  '<div class="do g">The house still owes '+fn+' <b>'+md(tot)+'</b> from earlier days</div><div class="dsub">'+L.map(function(o){return esc(wk(o.day))+' '+md(o.left)}).join(' · ')+'</div>';
+ if(n===S.me)return h+'<div class="muted">You can\'t pay yourself. It goes on your paycheck.</div></div>';
+ var env=safeOnly||notHolder()?0:Math.floor(Math.min(tot,w.envOlderCap||0));if(env<w.min)env=0;
+ if(env)h+='<button class="btn gbtn" onclick="payOlder(\''+en+'\','+env+',\'ENV\')">Give '+fn+' '+md(env)+' from today\'s envelope ✓</button>';
+ var sv=0;if(w.safe){sv=Math.floor(Math.min(tot-env,w.safeSpare||0));if(sv<w.min)sv=0;if(sv)h+='<button class="btn '+(env?'btn2':'gbtn')+'" onclick="payOlder(\''+en+'\','+sv+',\'BAG\')">Give '+fn+' '+md(sv)+' from the safe 🔐</button><div class="sm">Only Chef and Lisa see this. The safe keeps $500. You can also do it later today, after everyone else is paid.</div>'}
+ var rest=Math.round((tot-env-sv)*100)/100;
+ h+=(env||sv)?(rest>=1?'<div class="sm">The other <b>'+md(rest)+'</b> goes on Monday\'s paycheck.</div>':''):'<div class="chip mid">No cash for this right now. <b>'+md(tot)+'</b> goes on Monday\'s paycheck.</div>';
+ return h+'</div>'}
+function olderSection(){var N=olderLeaving();if(!N.length)return '';var h='<p class="muted" style="margin-top:14px"><b>Step 2:</b> money from earlier days (after today\'s money is done)</p>';N.forEach(function(n){h+=olderCard(n,false)});return h}
+function payOlder(en,amt,src){var n=decodeURIComponent(en),L=olderOf(n),left=amt,pieces=[];L.forEach(function(o){var p=Math.floor(Math.min(o.left,left));if(p>=W().min){pieces.push({key:o.key,amt:p});left-=p}});
+ if(!pieces.length){toast('Under $'+W().min+' isn\'t paid in cash. It goes on the paycheck.',true);return}
+ if(!confirm('Give '+first(n)+' '+md(amt-left)+' from '+(src==='BAG'?'the safe':'today\'s envelope')+' now?'))return;
+ (function go1(i){if(i>=pieces.length){draw();return}var pc=pieces[i];call('wPay',[S.t,pc.key,pc.amt,src],function(x){S.x.gotQ=S.x.gotQ||[];S.x.gotQ.push({id:x&&x.id,name:n,amt:pc.amt});go1(i+1)},{state:1})})(0)}
+function olderSafeV(){var h='<button class="back" onclick="home()">‹ Back</button><h2>Pay older tips from the safe</h2><p class="say">People who worked today and are still owed from earlier days. Hand them the cash, then they tap <b>I got it</b>.</p>';
+ var N=[],seen={};(W().older||[]).forEach(function(o){if(!seen[o.name]&&o.worked){seen[o.name]=1;N.push(o.name)}});if(!N.length)return h+'<div class="res okc">Nobody who worked today is waiting ✓</div>';
+ N.forEach(function(n){h+=olderCard(n,true)});return h}
 function sortC(L){var pr=function(r){var o=r.got!==null?r.stillOwes:r.owes,l=(r.owed||0)-Number(r.paid||0);return o>0?0:(r.payNow>=(W().min||20)?1:(l>=1?2:3))};
  return L.sort(function(a,b){return (b.today?1:0)-(a.today?1:0)||pr(a)-pr(b)||(b.clockedOut?1:0)-(a.clockedOut?1:0)})}
 function collectV(){S.f=null;freshFor('list');var L=sortC(outList()),fk=S.x.focus;
- if(fk){var one=L.filter(function(r){return r.key===fk});if(one.length){S.x.focusShown=fk;return '<button class="back" onclick="home()">‹ Back</button><h2>Check out '+esc(first(one[0].name))+'</h2>'+fresh()+holderBanner()+collectCard(one[0],false)+'<button class="link" onclick="S.x.focus=null;go(\'collect\')">See everyone</button>'+HOWTO}}
+ if(fk){var one=L.filter(function(r){return r.key===fk});var fn0=String(fk).split('|')[1];if(!one.length&&fn0&&olderLeaving().indexOf(fn0)>=0){return '<button class="back" onclick="home()">‹ Back</button><h2>'+esc(first(fn0))+': earlier days</h2><div class="res okc">Today\'s money is done ✓</div>'+holderBanner()+olderCard(fn0,false)+'<button class="link" onclick="S.x.focus=null;go(\'collect\')">See everyone</button>'}if(one.length){S.x.focusShown=fk;return '<button class="back" onclick="home()">‹ Back</button><h2>Check out '+esc(first(one[0].name))+'</h2>'+fresh()+holderBanner()+collectCard(one[0],false)+'<button class="link" onclick="S.x.focus=null;go(\'collect\')">See everyone</button>'+HOWTO}}
  var h='<button class="back" onclick="home()">‹ Back</button><h2>Check out</h2><p class="say">Tap the person who is leaving. Do what the <b>big line</b> says.</p><p class="sm"><b>First they:</b> close all their checks, print their shift report, clock out.</p>'+fresh()+holderBanner()+chkErr();
  if(!L.length)h+='<div class="card muted">Nobody is waiting to check out. ↻ <a href="#" onclick="S.x.freshKey=null;freshFor(\'list\');return false">Check Square again</a></div>';
  L.forEach(function(r){h+=collectCard(r,false)});
+ h+=olderSection();
  var old=needCollect(false).filter(function(r){return !r.today});if(old.length){h+='<p class="muted">Still owes from an earlier day (collect if they are here):</p>';old.forEach(function(r){h+=collectCard(r,false)})}
  var done=rows().filter(function(r){return r.today&&r.handled&&r.out});
  if(done.length)h+='<div class="donebox"><div class="sm"><b>Checked out today</b></div>'+done.map(function(r){return '<span class="dchip">✓ '+esc(first(r.name))+'</span>'}).join('')+'</div>';
@@ -452,6 +475,7 @@ function wrongAmt(){var r=rows().filter(function(x){return x.key===S.x.key})[0];
 function closeCollectV(){freshFor('close');var L=sortC(outList()),old=needCollect(false).filter(function(r){return !r.today});
  var h='<h2>Check out everyone</h2><p class="sm">Everyone who rang a check or took a payment today. They close their checks and print their shift report first.</p>'+fresh()+chkErr();
  if(L.length)L.forEach(function(r){h+=collectCard(r,true)});else h+='<div class="res okc">Everyone is checked out ✓</div>';
+ h+=olderSection();
  if(old.length){h+='<p class="muted">Still owes from an earlier day (collect if they are here):</p>';old.forEach(function(r){h+=collectCard(r,true)})}
  var bl=blocking().length;h+='<button class="btn" '+(bl?'disabled':'')+' onclick="next()">Next</button>';
  if(bl)h+='<p class="sm">Check out everyone above first. Can\'t? Tap <b>Can\'t check them out?</b> under their name.</p>';
@@ -503,8 +527,8 @@ function sealV(carry){var w=W(),e=Math.max(0,carry?(S.x.carryAmt||0):(w.env||0))
 function envsV(){var L=W().sealed||[];if(!L.length)return '<h2>Sealed envelopes</h2><div class="res okc">Every envelope is counted ✓</div><button class="btn" onclick="next()">Next</button>';
  var e=L[0];return '<h2>Count the sealed envelopes</h2><p class="say">'+L.length+' envelope'+(L.length>1?'s':'')+' in the safe. Open this one and count it:</p><div class="card"><div class="row"><span class="pn">'+esc(e.label)+'</span><span class="v">'+m(e.amt)+' written</span></div><div class="sm">Sealed by '+esc(e.by)+'</div></div><label>How much cash is in it?</label><input id="amt" inputmode="decimal" placeholder="0.00" data-focus><button class="btn gbtn" onclick="openEnv(\''+e.id+'\')">Save</button><p class="sm">Then put the cash in the SAFE CASH bag and throw the envelope away.</p>'}
 function openEnv(id){var v=$('amt').value;if(v===''){toast('Type how much is in it',true);return}call('wDo',[S.t,'openEnv',{id:id,amt:v}],function(r){toast(r&&r.prob?'Saved. It doesn\'t match what was written. Reported.':'Matches ✓',r&&r.prob);draw()},{state:1})}
-function olderV(){var w=W(),L=w.older||[],spare=w.safeSpare||0,h='<h2>Older tips still owed</h2><p class="say">Only people <b>clocked in right now</b> get paid, longest wait first. The safe always keeps $500.</p>'+gotPrompts();
- var on=L.filter(function(r){return r.on}),off=L.filter(function(r){return !r.on});
+function olderV(){var w=W(),L=w.older||[],spare=w.safeSpare||0,h='<h2>Older tips still owed</h2><p class="say">Only people who <b>worked today</b> get paid, longest wait first. The safe always keeps $500.</p>'+gotPrompts();
+ var on=L.filter(function(r){return r.worked}),off=L.filter(function(r){return !r.worked});
  if(!on.length)h+='<div class="res okc">No one on shift is waiting ✓</div>';
  on.forEach(function(r){var give=Math.floor(Math.min(r.left,spare)),k=esc(r.key);h+='<div class="card"><div class="row"><span class="pn">'+esc(r.name)+'</span><span class="v">'+md(r.left)+'</span></div><div class="sm">Owed from '+esc(wk(r.day))+'</div>';
   if(r.name===S.me)h+='<div class="muted">You can\'t pay yourself. It stays on your paycheck.</div>';
@@ -624,7 +648,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612041043',lastChk=0;
+var APPV='202612041058',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -640,7 +664,7 @@ var APPV='202612041043',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612041043'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612041058'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
  if(!S.f&&!busyTyping()&&S.v==='home')load(false,true)}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){lastChk=0;autoFresh()}});
 window.addEventListener('focus',function(){autoFresh()});
