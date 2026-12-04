@@ -362,7 +362,7 @@ function collectCard(r,inClose){var self=r.name===S.me,k=esc(r.key),w=W();
  var left=Math.round((r.owed-Number(r.paid||0))*100)/100,owes=r.got!==null?r.stillOwes:r.owes;
  var stc=(r.open||[]).length?'st-block':owes>0?'st-owes':left>=1?'st-gets':'st-even';
  var h='<div class="card pcard '+stc+(r.clockedOut?' gone':'')+'"><div class="row"><span class="pn">'+esc(r.name)+'</span>';
- if(owes>0)h+='<span class="pill p-owes">owes '+md(owes)+'</span></div>';else if(left>=1)h+='<span class="pill p-gets">gets '+md(left)+'</span></div>';else h+='<span class="pill p-even">even</span></div>';
+ if(owes>0)h+='<span class="pill p-owes">Owes house '+md(owes)+'</span></div>';else if(left>=1)h+='<span class="pill p-gets">House pays '+md(left)+'</span></div>';else h+='<span class="pill p-even">Even</span></div>';
  if(!r.today)h+='<div class="sm">From '+esc(wk(r.day))+'</div>';
  var ng=(r.noGrat||[]).filter(function(x){return typeof x==='object'});
  if(ng.length)h+='<div class="sm" style="background:#FFF6DD;border-radius:8px;padding:6px 8px;margin:6px 0">⚠️ <b>Sales × 18% won\'t match.</b> No 18% on: '+ng.map(function(x){return 'table '+esc(x.t)+' '+md(x.a)+' ('+esc(x.why)+')'}).join(' · ')+'. Their 18% is right: it\'s in Non-cash tips.</div>';
@@ -412,7 +412,7 @@ function checkOut(key,gone,force){var r=rows().filter(function(x){return x.key==
 function olderOf(n){return (W().older||[]).filter(function(o){return o.name===n})}
 function olderLeaving(){var seen={},out=[];(W().older||[]).forEach(function(o){if(seen[o.name]||!o.gone)return;var t=rows().filter(function(r){return r.today&&r.name===o.name})[0];if(t&&t.handled&&!t.out)return;seen[o.name]=1;out.push(o.name)});return out}
 function olderCard(n,safeOnly){var w=W(),L=olderOf(n);if(!L.length)return '';var tot=Math.round(L.reduce(function(a,o){return a+o.left},0)*100)/100,fn=esc(first(n)),en=encodeURIComponent(n);
- var h='<div class="card pcard st-gets"><div class="row"><span class="pn">'+esc(n)+'</span><span class="pill p-gets">owed '+md(tot)+'</span></div>'+
+ var h='<div class="card pcard st-gets"><div class="row"><span class="pn">'+esc(n)+'</span><span class="pill p-gets">House pays '+md(tot)+'</span></div>'+
   '<div class="do g">The house still owes '+fn+' <b>'+md(tot)+'</b> from earlier days</div><div class="dsub">'+L.map(function(o){return esc(wk(o.day))+' '+md(o.left)}).join(' · ')+'</div>';
  if(n===S.me)return h+'<div class="muted">You can\'t pay yourself. It goes on your paycheck.</div></div>';
  var env=safeOnly||notHolder()?0:Math.floor(Math.min(tot,w.envOlderCap||0));if(env<w.min)env=0;
@@ -626,7 +626,7 @@ function ownerV(){var w=W(),b=w.bal||{},h=noticesV()+vaCard();
  P.forEach(function(p){h+='<div style="padding:10px 0;border-bottom:1px solid #eee"><div class="row"><span>'+esc(pLine(p))+'</span><span class="sm">'+esc(p.at)+'</span></div><button class="btn btn2" style="margin-top:6px;padding:10px" onclick="S.x.pid=\''+p.id+'\';S.v=\'fixp\';draw()">Fix this</button></div>'});
  h+='</div>';
  var R=rows().filter(function(r){return r.today&&(r.owes>0||r.owed>0)});
- if(R.length){h+='<div class="card"><b>Servers today</b>';R.forEach(function(r){h+='<div class="row"><span>'+esc(r.name)+'</span><span class="sm">'+(r.owes>0?'owes '+m(r.owes)+' · '+(r.got!==null?'got '+m(r.got):(r.left?'LEFT':r.notReady?'not ready':'waiting')):'')+(r.owed>0?' owed '+m(r.owed)+(r.paid!==null?' · paid '+m(r.paid):''):'')+'</span></div>'});h+='</div>'}
+ if(R.length){h+='<div class="card"><b>Servers today</b>';R.forEach(function(r){h+='<div class="row"><span>'+esc(r.name)+'</span><span class="sm">'+(r.owes>0?'owes house '+m(r.owes)+' · '+(r.got!==null?'got '+m(r.got):(r.left?'LEFT':r.notReady?'not ready':'waiting')):'')+(r.owed>0?' house pays '+m(r.owed)+(r.paid!==null?' · paid '+m(r.paid):''):'')+'</span></div>'});h+='</div>'}
  var G=w.log||[];if(G.length){h+='<div class="card"><b>Today\'s log</b>';G.forEach(function(e){h+='<div style="padding:6px 0;border-bottom:1px solid #f0ebe4"><div class="row"><span>'+esc(gLine(e))+'</span><span class="sm">'+esc(e.at.split(' ').slice(1).join(' '))+'</span></div>'+(e.what==='COUNT'&&e.should!==null?'<div class="sm">counted '+m(e.amt)+' · should be '+m(e.should)+' · off '+m(e.off)+'</div>':'')+'</div>'});h+='</div>'}
  if(w.lastSummary)h+='<div class="card"><b>Last night\'s summary</b><div class="math">'+esc(w.lastSummary).replace(/\n/g,'<br>')+'</div></div>';
  h+='<p class="muted">If you\'re at the store:</p>'+bigB('go(\'collect\')','💵','Collect cash from a server','',needCollect(false).length)+bigB('startStore()','🛒','Store run','',0)+bigB('S.x.mgr=1;draw()','📋','Do a manager checklist','Start the day / Take over / Close',0);
@@ -670,7 +670,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612041735',lastChk=0;
+var APPV='202612041738',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -686,7 +686,7 @@ var APPV='202612041735',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612041735'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612041738'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
  if(!S.f&&!busyTyping()&&S.v==='home')load(false,true)}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){lastChk=0;autoFresh()}});
 window.addEventListener('focus',function(){autoFresh()});
