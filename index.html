@@ -133,7 +133,8 @@ function openME(){if(isIOS())location.href='https://app.marginedge.com';
 function isOwner(){return OWNERS.indexOf(S.me)>=0}
 function rows(){return S.d.rows||[]}
 function needCollect(today){return rows().filter(function(r){return r.needCollect&&(!today||r.today)&&!(r.left&&r.today)})} // older days: still shows after 'can't collect', so the next shift collects it
-function outList(){return rows().filter(function(r){return r.today&&r.handled&&!r.out})}
+function goneDone(r){var ow=r.got!==null?r.stillOwes:r.owes;return !!(r.today&&r.gone&&!(ow>0)&&!(r.open||[]).length&&r.name!==S.me)} // owner 12/4: left already + owes nothing = done automatically (paycheck)
+function outList(){return rows().filter(function(r){return r.today&&r.handled&&!r.out&&!goneDone(r)})}
 function blocking(){return outList().filter(function(r){return !r.notReady})}
 function bigB(fn,i,t,s,n,cls){return '<button class="big '+(cls||'')+'" onclick="'+fn+'"><span class="i">'+i+'</span><span>'+t+'<span class="s">'+s+'</span></span>'+(n?'<span class="n">'+n+'</span>':'')+'</button>'}
 function stuck(){return '<button class="link" onclick="stuckGo()">I\'m stuck</button>'}
@@ -441,7 +442,7 @@ function collectV(){S.f=null;if(notHolder()&&S.x.keepHolder!==W().holder)return 
  L.forEach(function(r){h+=collectCard(r,false)});
  h+=olderSection();
  var old=needCollect(false).filter(function(r){return !r.today});if(old.length){h+='<p class="muted">Still owes from an earlier day (collect if they are here):</p>';old.forEach(function(r){h+=collectCard(r,false)})}
- var done=rows().filter(function(r){return r.today&&r.handled&&r.out});
+ var done=rows().filter(function(r){return r.today&&r.handled&&(r.out||goneDone(r))});
  if(done.length)h+='<div class="donebox"><div class="sm"><b>Checked out today</b></div>'+done.map(function(r){return '<span class="dchip">✓ '+esc(first(r.name))+'</span>'}).join('')+'</div>';
  return h+HOWTO}
 
@@ -674,7 +675,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612041744',lastChk=0;
+var APPV='202612041748',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -690,7 +691,7 @@ var APPV='202612041744',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612041744'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612041748'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
  if(!S.f&&!busyTyping()&&S.v==='home')load(false,true)}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){lastChk=0;autoFresh()}});
 window.addEventListener('focus',function(){autoFresh()});
