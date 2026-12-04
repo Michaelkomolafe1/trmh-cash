@@ -79,7 +79,7 @@ var BOX={DRAWER:'the drawer',SPARE:'the SAFE CASH bag',TOMORROW:'the SAFE CASH b
 var S={t:localStorage.getItem('trmh_t'),me:localStorage.getItem('trmh_me'),d:null,v:'home',f:null,c:null,x:{}};
 try{if(S.t){S.d=JSON.parse(localStorage.getItem('trmh_d3')||'null');if(S.d&&S.d.me!==S.me)S.d=null}}catch(e){S.d=null}
 function W(){return (S.d&&S.d.w)||{}}
-function setD(d){if(!d)return;S.d=d;try{localStorage.setItem('trmh_d3',JSON.stringify(d))}catch(e){}}
+function setD(d){if(!d)return;if(S.va&&d.viewAs!==S.va)return;S.d=d;if(S.va)return;try{localStorage.setItem('trmh_d3',JSON.stringify(d))}catch(e){}}
 function $(i){return document.getElementById(i)}
 function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function m(x){return '$'+Number(x||0).toFixed(2)}
@@ -87,7 +87,7 @@ function md(x){x=Number(x||0);return x===Math.floor(x)?'$'+x:m(x)}
 function first(n){return String(n||'').split(' ')[0]}
 function toast(t,bad){var e=$('toast');e.textContent=(bad?'⚠  ':'')+t;e.style.background=bad?'#B3261E':'#2E7D32';e.classList.remove('in');void e.offsetWidth;e.style.display='block';e.classList.add('in');clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none'},bad?4000:2200)}
 function busy(on){$('busy').style.display=on?'flex':'none'}
-function call(fn,args,ok,o){o=o||{};if(!o.quiet)busy(true);
+function call(fn,args,ok,o){o=o||{};if(S.va){if(fn==='wState'||fn==='wRefresh'){fn='wState';args=[S.t,S.va];o.state=false}else if(fn!=='appNames'){toast('View only. You are looking as '+first(S.va)+'.',true);return}}if(!o.quiet)busy(true);
  var rd=/^(wState|wRefresh|appNames|appLogin)$/.test(fn),tries=rd?3:2,ik=rd?'':fn+'|'+JSON.stringify((args||[]).slice(1)),RP={};try{RP=JSON.parse(localStorage.getItem('trmh_rid')||'{}')}catch(e){}
  var rid=rd?'':(RP[ik]||(Date.now().toString(36)+Math.random().toString(36).slice(2,8)));if(!rd){RP[ik]=rid;try{localStorage.setItem('trmh_rid',JSON.stringify(RP))}catch(e){}}
  var ridDone=function(){if(rd)return;try{var P=JSON.parse(localStorage.getItem('trmh_rid')||'{}');delete P[ik];localStorage.setItem('trmh_rid',JSON.stringify(P))}catch(e){}};
@@ -108,11 +108,11 @@ function draw(){
  var a=$('app'),hb=$('hbtn');
  if(!S.t){$('who').textContent='';hb.style.display='none';a.innerHTML=(!NAMES&&S.loadErr)?retryV():login();return}
  $('who').textContent=first(S.me);hb.style.display='';
- if(S.f){hb.textContent='Exit';hb.onclick=function(){if(confirm('Leave this checklist? You can come back to it.'))home()}}else{hb.textContent='Sign out';hb.onclick=function(){if(confirm('Sign out?'))out()}}
+ if(S.va){hb.textContent='Exit view';hb.onclick=exitVa}else if(S.f){hb.textContent='Exit';hb.onclick=function(){if(confirm('Leave this checklist? You can come back to it.'))home()}}else{hb.textContent='Sign out';hb.onclick=function(){if(confirm('Sign out?'))out()}}
  if(!S.d||!S.d.w){if(S.loadErr){a.innerHTML=retryV();return}a.innerHTML='<p class="muted">Loading…</p>';if(!S.loading){S.loading=1;load(false,false,function(){S.loading=0;draw()})}return}
  var V={home:homeV,flow:flowV,collect:collectV,one:oneV,oldersafe:olderSafeV,store:storeV,owner:ownerV,fixp:fixpV,payone:payoneV};
  var gq=(S.x.gotQ||[]).filter(function(q){return !q.done})[0];
- a.innerHTML=gq?gotFull(gq):(V[S.v]||homeV)();a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade');
+ a.innerHTML=vaBar()+(gq&&!S.va?gotFull(gq):(V[S.v]||homeV)());a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade');
  var f=a.querySelector('[data-focus]');if(f)setTimeout(function(){f.focus()},60);
 }
 function login(){
@@ -211,6 +211,7 @@ function sumB(){var t=0;BILLS.forEach(function(b){var v=parseInt(($('b'+b)||{}).
 
 /* ---------- CHECKLISTS ---------- */
 function S_(o){return o}
+var SAFE_SAY='Count <b>ALL</b> the money in the safe, together:<ul style="margin:8px 0;padding-left:22px"><li>The <b>SAFE CASH</b> bag</li><li><b>Every</b> envelope (sealed or not)</li><li>Any loose cash</li></ul>Put it all in the SAFE CASH bag. Throw the empty envelopes away. Type the <b>total</b>.';
 var FLOWS={
  first:[
   {id:'all',kind:'count',box:'ALL',t:'Count all the cash',say:'Take ALL the cash out of the safe, the drawer and every envelope. Count it together.'},
@@ -223,10 +224,10 @@ var FLOWS={
   {id:'cseal',kind:'seal',show:function(){return !!W().carry||S.x.carrySeal}},
   {id:'drawer',kind:'count',box:'DRAWER',bt:1,t:'Count the drawer with the bartender',say:function(){return '<span class="sm">✉️ First grab an empty envelope and write <b>'+esc(new Date().toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))+'</b> on it. That\'s <b>today\'s envelope</b>: keep it on you all shift.</span><br><br>Get the bartender. Count every bill and coin in the drawer together. It should be $300.'}},
   {id:'fix',kind:'fix',show:function(){return !!W().fix}},
-  {id:'ybag',kind:'count',box:'BAG',show:function(){return !!W().safe},t:'Count everything in the safe',say:'Count <b>ALL</b> the cash in the safe: the SAFE CASH bag, <b>every envelope</b>, and any loose cash. Put it all in the bag and throw the empty envelopes away. Even if an envelope is missing or wasn\'t sealed, just count what is there.'},
+  {id:'ybag',kind:'count',box:'BAG',show:function(){return !!W().safe},t:'Count everything in the safe',say:SAFE_SAY},
   {id:'done',kind:'end',act:'open',t:'You\'re open ✓',say:'The drawer goes in the register. Keep <b>today\'s envelope</b> on you.'}],
  safe:[
-  {id:'ybag',kind:'count',box:'BAG',t:'Count everything in the safe',say:'Count <b>ALL</b> the cash in the safe: the SAFE CASH bag, <b>every envelope</b>, and any loose cash. Put it all in the bag and throw the empty envelopes away. Even if an envelope is missing or wasn\'t sealed, just count what is there.'},
+  {id:'ybag',kind:'count',box:'BAG',t:'Count everything in the safe',say:SAFE_SAY},
   {id:'older',kind:'older',show:function(){return (W().older||[]).length>0}},
   {id:'done',kind:'end',act:'safeDone',t:'Safe counted ✓',say:'Zip the bag and lock the safe.'}],
  bar:[
@@ -283,7 +284,7 @@ function flowV(){var st=curStep();
  else if(K==='pay')h+=payV();
  else if(K==='put')h+=S.x.ahead?extraV():putV();
  else if(K==='seal')h+=sealV(st.id==='cseal');
- else if(K==='holder')h+='<h2>Take over first</h2><p class="say"><b>'+esc(first(W().holder))+'</b> has today\'s envelope. Take over from them first (count it together), then close.</p><button class="btn gbtn" onclick="startFlow(\'take\')">Take over ▶</button>';
+ else if(K==='holder')h+='<h2>Are you the manager now?</h2>'+gateBody('close');
  else if(K==='envs')h+=envsV();
  else if(K==='older')h+=olderV();
  else if(K==='end')h+=endV(st);
@@ -304,16 +305,16 @@ function cntKey(){return W().day+'|'+S.me+'|'+(S.f&&S.f.mode)}
 function countV(st){var c=S.c&&S.c.id===st.id?S.c:(S.c={id:st.id,tryNo:1,res:null});
  if(!c.res&&st.bt){try{var pc=JSON.parse(localStorage.getItem('trmh_cnt')||'null');if(pc&&pc.k===cntKey()&&pc.id===st.id){c.res=pc.res;S.x.bart=pc.bart}}catch(e){}}
  if(c.res){var r=c.res,h='<h2>'+esc(st.t)+'</h2>';
-  if(r.first||r.should===null||r.should===undefined)h+='<div class="res okc">Saved ✓</div>';
-  else if(!r.prob)h+='<div class="res okc">Matches ✓</div>';
-  else h+='<div class="res bad">'+(r.off<0?'Short ':'Over ')+m(Math.abs(r.off))+'</div><p class="say">Saved and reported. What happened? Tap one (or skip).</p>'+whyV(st.box,r.off,r.id);
-  if(r.should!==null&&r.should!==undefined&&st.box!=='ALL')h+='<div class="math">You counted <b>'+m(r.counted)+'</b><br>It should have been <b>'+m(r.should)+'</b><br>'+(Math.abs(r.off)<=1?'Difference '+m(Math.abs(r.off))+' (OK, under $1)':(r.off<0?'Short ':'Over ')+'<b>'+m(Math.abs(r.off))+'</b>')+'</div>';
+  var hasS=!(r.first||r.should===null||r.should===undefined),ab=hasS?Math.abs(r.off||0):0;
+  if(!hasS)h+='<div class="res okc">Saved ✓</div>';
+  else if(ab<=1)h+='<div class="res okc">Matches ✓</div>';
+  else h+='<div class="res mid" style="text-align:left">'+(r.off<0?'Short ':'Over ')+m(ab)+'. That\'s OK, it\'s written down.</div><div class="card say"><ul style="margin:0;padding-left:20px"><li>It should have been <b>'+m(r.should)+'</b></li><li>You counted <b>'+m(r.counted)+'</b></li><li>The app uses <b>'+m(r.counted)+'</b> from now on</li><li>'+(r.prob&&!r.slip?'The owner will look at it.':'The owner gets a note.')+' <b>You don\'t need to do anything else.</b></li></ul></div>';
   if(st.bt&&!c.agreed&&S.x.bart!=='__none')return h+'<p class="say"><b>'+esc(first(S.x.bart))+'</b>, the drawer has <b>'+m(r.counted)+'</b>. Do you agree?</p><div class="half"><button class="btn gbtn" onclick="agree(1)">I agree ✓</button><button class="btn btn2" onclick="agree(0)">No</button></div>';
-  return h+'<button class="btn" onclick="next()">Next</button>'}
+  return h+'<button class="btn gbtn" onclick="next()">Keep going ▶</button>'}
  var h='<h2>'+esc(st.t)+'</h2>';
  if(st.bt){var bn=btNames();h+='<label>'+(st.btNew?'Who is the NEW bartender?':'Who is the bartender?')+'</label><select id="bt" onchange="S.x.bart=this.value"><option value="">Pick the bartender</option><option value="__none"'+(S.x.bart==='__none'?' selected':'')+'>No bartender today (I count alone)</option>'+bn.map(function(n){return '<option'+(n===S.x.bart?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select>'}
- if(c.tryNo===2)h+='<div class="res mid">That doesn\'t match. Take it all out, make piles of $20, and count one more time. Don\'t move any money.</div>';
- h+='<p class="say">'+sayOf(st)+'</p>'+billsHTML(st.rec)+'<div class="stick"><div class="tot" id="tot">You counted $0.00</div><button class="btn" onclick="saveCount()">Save count</button></div>';
+ if(c.tryNo===2)h+='<div class="res mid" style="text-align:left">That doesn\'t match yet. Count one more time:<ul style="margin:6px 0 0;padding-left:20px"><li>Take it all out</li><li>Make piles of $20</li><li>Count it and type the total</li></ul><div class="sm" style="margin-top:6px">If it\'s still off, that\'s OK. The app writes it down and you keep going.</div></div>';
+ h+='<div class="say">'+sayOf(st)+'</div>'+billsHTML(st.rec)+'<div class="stick"><div class="tot" id="tot">You counted $0.00</div><button class="btn" onclick="saveCount()">Save count</button></div>';
  return h}
 function btNames(){var o=[],w=W(),on=(w.onNow||[]),a=(w.bartenders||[]).concat(on,w.team||[],NAMES||[]);a.forEach(function(n){if(n&&o.indexOf(n)<0&&OWNERS.indexOf(n)<0)o.push(n)});return o}
 function agree(y){var c=S.c;call('wDo',[S.t,'ok',{id:c.res.id,yes:y}],function(){c.agreed=1;localStorage.removeItem('trmh_cnt');toast(y?'Thanks ✓':'Saved and reported.',!y);draw()})}
@@ -352,6 +353,7 @@ function endV(st){
  var h='<div class="res okc">'+esc(st.t)+'</div><p class="say">'+sayOf(st)+'</p>';
  if(st.act==='close')h+='<div class="muted">The night\'s report was sent ✓</div>';
  if(S.f.mode==='first'||S.f.mode==='open')h+='<div class="card"><b>During the day</b><div class="muted">When anyone leaves: <b>Check out</b> (cash goes in today\'s envelope). Buying something: <b>Store run</b>. New bartender: <b>New bartender</b>.</div></div>';
+ if(st.act==='handoff'&&S.x.afterTake)return h+'<button class="btn gbtn" onclick="afterTake()">Keep going ▶</button>';
  return h+'<button class="btn" onclick="S.x.ended=0;home()">Finish</button>'}
 
 /* ---------- COLLECT ---------- */
@@ -390,6 +392,15 @@ function forgive(key){var r=rows().filter(function(x){return x.key===key})[0];if
  var n=prompt('Write off '+md(a)+' '+first(r.name)+' owes the house?\nIt will NOT be collected and NOT taken from pay. It stays in the log as a loss.\n\nNote (optional):','');if(n===null)return;
  call('wDo',[S.t,'forgive',{key:key,name:r.name,amt:a,note:n}],function(){toast('Written off ✓ Logged as a loss');draw()},{state:1})}
 function notHolder(){var w=W();return !!(w.holder&&w.holder!==S.me&&!w.owner)}
+function gateBody(back){var w=W(),hd=w.holder,f=esc(first(hd));
+ return '<p class="say"><b>'+f+'</b> has today\'s envelope.</p>'+(w.holderOut?'<div class="res mid">'+f+' clocked out at '+esc(w.holderOut.at)+'.</div>':'')+
+ '<button class="btn gbtn" onclick="takeFrom(0,\''+back+'\')">'+f+' is here: count it together ▶</button>'+
+ '<button class="btn gbtn" onclick="takeFrom(1,\''+back+'\')">'+f+' left: I have the envelope ▶</button>'+
+ (back==='close'?'<button class="btn btn2" onclick="toast(\'Ask '+f+' to do the closing checklist.\');home()">'+f+' is still the manager</button>':'<button class="btn btn2" onclick="S.x.keepHolder=W().holder;draw()">'+f+' is still the manager (cash goes to '+f+')</button>')}
+function gateV(back){return '<button class="back" onclick="home()">‹ Back</button><h2>Are you the manager now?</h2>'+gateBody(back)}
+function takeFrom(gone,back){var hd=W().holder;startFlow('take');S.x.outgoing=hd;S.x.gone=!!gone;S.x.afterTake=back;S.f.id='env';S.c=null;saveLocal();draw()}
+function afterTake(){var b=S.x.afterTake;S.x.afterTake=null;S.x.keepHolder=null;S.f=null;S.c=null;S.x.ended=0;S.x.freshKey=null;
+ load(false,false,function(){if(b==='close')startFlow('close');else if(b==='collect')go('collect');else home()})}
 function holderBanner(){if(!notHolder())return '';var h=W().holder;return '<div class="res mid" style="font-size:17px;text-align:left">'+esc(first(h))+' has today\'s envelope. Cash goes to '+esc(first(h))+'.<button class="btn" onclick="startFlow(\'take\')">Take over from '+esc(first(h))+' ▶</button></div>'}
 function chkErr(){return W().chkErr?'<div class="chip mid">Couldn\'t check Square for open checks just now. Ask them to make sure all their checks are closed.</div>':''}
 function checkOut(key,gone,force){var r=rows().filter(function(x){return x.key===key})[0];if(!r)return;
@@ -420,7 +431,7 @@ function olderSafeV(){var h='<button class="back" onclick="home()">‹ Back</but
  N.forEach(function(n){h+=olderCard(n,true)});return h}
 function sortC(L){var pr=function(r){var o=r.got!==null?r.stillOwes:r.owes,l=(r.owed||0)-Number(r.paid||0);return o>0?0:(r.payNow>=(W().min||20)?1:(l>=1?2:3))};
  return L.sort(function(a,b){return (b.today?1:0)-(a.today?1:0)||pr(a)-pr(b)||(b.clockedOut?1:0)-(a.clockedOut?1:0)})}
-function collectV(){S.f=null;freshFor('list');var L=sortC(outList()),fk=S.x.focus;
+function collectV(){S.f=null;if(notHolder()&&S.x.keepHolder!==W().holder)return gateV('collect');freshFor('list');var L=sortC(outList()),fk=S.x.focus;
  if(fk){var one=L.filter(function(r){return r.key===fk});var fn0=String(fk).split('|')[1];if(!one.length&&fn0&&olderLeaving().indexOf(fn0)>=0){return '<button class="back" onclick="home()">‹ Back</button><h2>'+esc(first(fn0))+': earlier days</h2><div class="res okc">Today\'s money is done ✓</div>'+holderBanner()+olderCard(fn0,false)+'<button class="link" onclick="S.x.focus=null;go(\'collect\')">See everyone</button>'}if(one.length){S.x.focusShown=fk;return '<button class="back" onclick="home()">‹ Back</button><h2>Check out '+esc(first(one[0].name))+'</h2>'+fresh()+holderBanner()+collectCard(one[0],false)+'<button class="link" onclick="S.x.focus=null;go(\'collect\')">See everyone</button>'+HOWTO}}
  var h='<button class="back" onclick="home()">‹ Back</button><h2>Check out</h2><p class="say">Tap the person who is leaving. Do what the <b>big line</b> says.</p><p class="sm"><b>First they:</b> close all their checks, print their shift report, clock out.</p>'+fresh()+holderBanner()+chkErr();
  if(!L.length)h+='<div class="card muted">Nobody is waiting to check out. ↻ <a href="#" onclick="S.x.freshKey=null;freshFor(\'list\');return false">Check Square again</a></div>';
@@ -593,7 +604,18 @@ function storeSave(){var st=S.x.st,a=$('amt').value;if(a===''){toast('Type the r
  call('wDo',[S.t,'storeDone',{id:st.id,amt:a,me:1,paper:1}],function(){toast('Saved ✓');S.x.st=null;localStorage.removeItem('trmh_store');home()},{state:1})}
 
 /* ---------- OWNER: Today at a glance ---------- */
-function ownerV(){var w=W(),b=w.bal||{},h=noticesV();
+/* owner 12/4: see exactly what a staff member sees (view only) */
+function vaBar(){if(!S.va)return '';var w=W(),fl=w.flow||{},on=null;['close','open','first'].forEach(function(k){if(!on&&fl[k]&&fl[k].step&&fl[k].by===S.va)on=k});
+ var nm={close:'closing checklist',open:'morning checklist',first:'first-day setup'};
+ return '<div class="res mid" style="text-align:left;font-size:15px;position:sticky;top:0;z-index:5">👀 Viewing as <b>'+esc(S.va)+'</b> (view only)'+
+  (on?'<div class="sm">They are in the middle of the <b>'+nm[on]+'</b>. <a href="#" onclick="vaJump(\''+on+'\');return false">See that screen ▶</a></div>':'')+
+  '<button class="btn btn2" style="margin-top:6px;padding:8px" onclick="exitVa()">Exit view</button></div>'}
+function vaStart(){var n=$('vasel')&&$('vasel').value;if(!n){toast('Pick a name',true);return}S.meReal=S.me;S.dReal=S.d;S.va=n;S.me=n;S.d=null;S.f=null;S.c=null;S.v='home';S.x.mgr=1;draw()}
+function vaJump(k){var fl=(W().flow||{})[k];if(!fl)return;S.f={mode:k,id:fl.step};S.c=null;S.x.ended=1;S.v='flow';window.scrollTo(0,0);draw()}
+function exitVa(){S.va=null;S.me=S.meReal||localStorage.getItem('trmh_me');S.d=S.dReal||null;S.f=null;S.c=null;S.x.mgr=0;S.x.ended=0;S.v='home';draw();load(false,true)}
+function vaCard(){if(!NAMES)getNames();var L=(NAMES||[]).filter(function(n){return OWNERS.indexOf(n)<0});
+ return '<div class="card"><b>👀 See what someone sees</b><div class="sm">Their exact screen, view only. Nothing can be changed.</div><select id="vasel"><option value="">Pick a name</option>'+L.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select><button class="btn btn2" onclick="vaStart()">See their screen ▶</button></div>'}
+function ownerV(){var w=W(),b=w.bal||{},h=noticesV()+vaCard();
  h+='<div class="card"><div class="row"><b>Today at a glance</b><a href="#" class="sm" onclick="load(true);return false">↻ Refresh</a></div>';
  h+='<div class="row"><span>Morning checklist</span>'+(w.opened?'<span class="chip okc">✓ '+esc(first(w.opened.by))+' '+esc(w.opened.at)+'</span>':'<span class="chip '+(w.hourNow>=w.openH+1?'bad':'mid')+'">Not done yet</span>')+'</div>';
  h+='<div class="row"><span>Closing checklist ('+esc(w.closeLabel)+')</span>'+(w.closed?'<span class="chip okc">✓ '+esc(first(w.closed.by))+' '+esc(w.closed.at)+'</span>':(w.flow&&w.flow.close&&w.flow.close.step?'<span class="chip mid">'+esc(first(w.flow.close.by))+' is closing</span>':'<span class="chip '+(w.hourNow>=w.closeH+1.5?'bad':'mid')+'">Not yet</span>'))+'</div></div>';
@@ -648,7 +670,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612041058',lastChk=0;
+var APPV='202612041134',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -664,7 +686,7 @@ var APPV='202612041058',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612041058'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612041134'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
  if(!S.f&&!busyTyping()&&S.v==='home')load(false,true)}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){lastChk=0;autoFresh()}});
 window.addEventListener('focus',function(){autoFresh()});
