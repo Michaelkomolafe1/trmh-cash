@@ -223,7 +223,6 @@ var FLOWS={
   {id:'drawer',kind:'count',box:'DRAWER',bt:1,t:'Count the drawer with the bartender',say:function(){return '<span class="sm">✉️ First grab an empty envelope and write <b>'+esc(new Date().toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))+'</b> on it. That\'s <b>today\'s envelope</b>: keep it on you all shift.</span><br><br>Get the bartender. Count every bill and coin in the drawer together. It should be $300.'}},
   {id:'fix',kind:'fix',show:function(){return !!W().fix}},
   {id:'ybag',kind:'count',box:'BAG',show:function(){return !!W().safe},t:'Count everything in the safe',say:'Count <b>ALL</b> the cash in the safe: the SAFE CASH bag, <b>every envelope</b>, and any loose cash. Put it all in the bag and throw the empty envelopes away. Even if an envelope is missing or wasn\'t sealed, just count what is there.'},
-  {id:'older',kind:'older',show:function(){return W().safe&&(W().older||[]).length>0}},
   {id:'done',kind:'end',act:'open',t:'You\'re open ✓',say:'The drawer goes in the register. Keep <b>today\'s envelope</b> on you.'}],
  safe:[
   {id:'ybag',kind:'count',box:'BAG',t:'Count everything in the safe',say:'Count <b>ALL</b> the cash in the safe: the SAFE CASH bag, <b>every envelope</b>, and any loose cash. Put it all in the bag and throw the empty envelopes away. Even if an envelope is missing or wasn\'t sealed, just count what is there.'},
@@ -625,7 +624,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612031433',lastChk=0;
+var APPV='202612041043',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -641,7 +640,7 @@ var APPV='202612031433',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='__APPV__'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612041043'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
  if(!S.f&&!busyTyping()&&S.v==='home')load(false,true)}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){lastChk=0;autoFresh()}});
 window.addEventListener('focus',function(){autoFresh()});
