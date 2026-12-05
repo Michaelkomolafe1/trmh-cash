@@ -312,6 +312,7 @@ function countV(st){var c=S.c&&S.c.id===st.id?S.c:(S.c={id:st.id,tryNo:1,res:nul
   var hasS=!(r.first||r.should===null||r.should===undefined),ab=hasS?Math.abs(r.off||0):0;
   if(!hasS)h+='<div class="res okc">Saved ✓</div>';
   else if(ab<=1)h+='<div class="res okc">Matches ✓</div>';
+  else if(W().rec&&!W().owner)h+='<div class="res okc">Saved ✓</div>';
   else h+='<div class="res mid" style="text-align:left">'+(r.off<0?'Short ':'Over ')+m(ab)+'. That\'s OK, it\'s written down.</div><div class="card say"><ul style="margin:0;padding-left:20px"><li>It should have been <b>'+m(r.should)+'</b></li><li>You counted <b>'+m(r.counted)+'</b></li><li>The app uses <b>'+m(r.counted)+'</b> from now on</li><li>'+(r.prob&&!r.slip?'The owner will look at it.':'The owner gets a note.')+' <b>You don\'t need to do anything else.</b></li></ul></div>';
   if(st.bt&&!c.agreed&&S.x.bart!=='__none')return h+'<p class="say"><b>'+esc(first(S.x.bart))+'</b>, the drawer has <b>'+m(r.counted)+'</b>. Do you agree?</p><div class="half"><button class="btn gbtn" onclick="agree(1)">I agree ✓</button><button class="btn btn2" onclick="agree(0)">No</button></div>';
   return h+'<button class="btn gbtn" onclick="next()">Keep going ▶</button>'}
@@ -366,11 +367,11 @@ function openLine(r){var o=r.open||[];if(!o.length)return '';return '<div class=
 function collectCard(r,inClose){var self=r.name===S.me,k=esc(r.key),w=W();
  var left=Math.round((r.owed-Number(r.paid||0))*100)/100,owes=r.got!==null?r.stillOwes:r.owes;
  var stc=(r.open||[]).length?'st-block':owes>0?'st-owes':left>=1?'st-gets':'st-even';
- var h='<div class="card pcard '+stc+(r.clockedOut?' gone':'')+'"><div class="row"><span class="pn">'+esc(r.name)+'</span>';
+ var h='<div class="card pcard '+stc+(r.clockedOut?' gone':'')+'"><div class="row"><span class="pn" style="cursor:pointer;text-decoration:underline dotted" onclick="srTog(\''+k+'\')">'+esc(r.name)+'</span>';
  if(owes>0)h+='<span class="pill p-owes">Owes house '+md(owes)+'</span></div>';else if(left>=1)h+='<span class="pill p-gets">House pays '+md(left)+'</span></div>';else h+='<span class="pill p-even">Even</span></div>';
  if(!r.today)h+='<div class="sm">From '+esc(wk(r.day))+'</div>';
  if(r.today&&r.gone&&owes>0&&r.clockedOut)h+='<div class="chip bad">Clocked out at '+esc(r.clockedOut)+'. Still owes the house '+md(owes)+'.</div>';
- h+=shiftsBox(r);
+ h+=(S.x.sr===r.key?srBox(r):'')+shiftsBox(r);
  if(r.gone&&r.today&&!self&&!(owes>0)&&!r.forgiven&&!(r.open||[]).length){var gf=esc(first(r.name));/* owner 12/4: left already = clean card, no explanations */
   return h+(r.clockedOut?'<div class="sm"><b>Left '+esc(r.clockedOut)+'</b></div>':'')+'<div class="do n">'+(left>=1?'<b>'+md(left)+'</b> on '+gf+'\'s paycheck':'Nothing to hand over')+'</div><button class="btn" onclick="checkOut(\''+k+'\')">Check out ✓</button></div>'}
  var ng=(r.noGrat||[]).filter(function(x){return typeof x==='object'});
@@ -459,6 +460,18 @@ function mark(what,key){var r=rows().filter(function(x){return x.key===key})[0];
  call('wDo',[S.t,what,{key:key,name:r.name,amt:r.stillOwes||r.owes,note:note}],function(){toast(what==='left'?'Saved ✓ Carries to their next shift':'Saved');if(S.v==='one'){S.x.cres=null;S.v=S.x.ret||'collect'}draw()},{state:1})}
 function freshFor(key){if(S.x.freshKey===key)return;S.x.freshKey=key;S.x.checkedAt=null;load(true,true,function(){S.x.checkedAt=new Date();draw()})}
 function fresh(){var t=S.x.checkedAt;return '<div class="row" style="margin:6px 0 10px"><span class="sm">'+(t?'Square checked '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' ✓':'<span class="spin" style="display:inline-block;width:12px;height:12px;border-width:2px;vertical-align:-2px"></span> Checking Square…')+'</span><a href="#" class="sm" onclick="S.x.freshKey=null;freshFor(S.x.key||\'list\');return false">↻ Refresh</a></div>'}
+function srTog(k){S.x.sr=S.x.sr===k?null:k;draw()}
+function srBox(r){var t=function(n,c){var d=Math.round((n-c)*100)/100;return d<0?'Owes house '+m(-d):d>0?'House owes them '+m(d):'Even'};
+ var R=function(a,b,top){return '<div class="row"'+(top?' style="border-top:1px solid #0002;padding-top:6px"':'')+'><span>'+a+'</span><span class="v">'+b+'</span></div>'};
+ var blk=function(title,n,c){return '<div style="margin-top:8px"><b>'+title+'</b>'+R('Non-cash tips',m(n))+R('− Cash sales',m(c))+R('=',t(n,c),1)+'</div>'};
+ var h='<div class="card" style="background:var(--bg)"><b>Shift report</b> <span class="sm">(same as Square: TIP DETAILS)</span>';
+ if(r.shifts&&r.shifts.length>1&&r.shifts[0].length>4)r.shifts.forEach(function(x,i){h+=blk('Shift '+(i+1)+' <span class="sm">'+esc(x[0])+' – '+(x[1]?esc(x[1]):'now')+'</span>',x[3],x[4])});
+ if(r.sr)h+=blk(r.shifts&&r.shifts.length>1?'Whole day':'Today',r.sr[0],r.sr[1]);
+ else if(r.tips!==null&&r.tips!==undefined)h+=blk('Today',r.tips-Number(r.togo||0),r.cash);
+ if(r.sr&&r.tips!==null&&r.tips!==undefined){var tg=Number(r.togo||0),srD=r.sr[0]-r.sr[1],appD=r.tips-r.cash,oth=Math.round((appD-srD-tg)*100)/100;
+  if(tg>=0.01||Math.abs(oth)>=0.01){h+='<div style="margin-top:8px"><b>The app also adds</b>';if(tg>=0.01)h+=R('+ Takeout Fees (theirs)',m(tg));if(Math.abs(oth)>=0.01)h+=R((oth>0?'+ ':'− ')+'Tables opened by one person, paid by another',m(Math.abs(oth)));h+='</div>'}}
+ var owes=r.got!==null?r.stillOwes:r.owes,left=Math.round((r.owed-Number(r.paid||0))*100)/100;
+ return h+R('<b>App amount</b> <span class="sm">(rounded)</span>','<b>'+(owes>0?'Owes house '+md(owes):left>=1?'House pays '+md(left):'Even')+'</b>',1)+'</div>'}
 function shiftsBox(r){var L=r.today&&r.shifts;if(!L||L.length<2)return '';var t=function(d){return d>0?'Owes house '+md(d):d<0?'House pays '+md(-d):'Even'};
  var h='<div class="card" style="background:var(--bg)"><b>'+L.length+' shifts today</b>';
  L.forEach(function(x,i){h+='<div class="row"><span>Shift '+(i+1)+' <span class="sm">'+esc(x[0])+' – '+(x[1]?esc(x[1]):'now')+'</span></span><span class="v">'+t(x[2])+'</span></div>'});
@@ -480,9 +493,9 @@ function oneV(){var r=rows().filter(function(x){return x.key===S.x.key})[0];if(!
  if(!S.x.cres)freshFor(S.x.key);
  var amt=r.got!==null?r.stillOwes:r.owes,h='<button class="back" onclick="S.v=S.x.ret;draw()">‹ Back</button>';
  if(S.x.cres){var c=S.x.cres;
-  h+='<h2>Show '+esc(first(c.who))+' this</h2><div class="show"><div class="pn">'+esc(c.who)+'</div><div class="math">Square says you owe: <b>'+m(S.x.before)+'</b><br>You handed in: <b>'+m(S.x.handed)+'</b><br>'+(c.short?'You still owe: <b>'+m(c.short)+'</b> (carries to your next shift)':(c.over?'That\'s <b>'+m(c.over)+'</b> more than Square says (saved and reported)':'All settled ✓'))+'</div></div>'+
+  h+='<h2>Show '+esc(first(c.who))+' this</h2><div class="show"><div class="pn">'+esc(c.who)+'</div><div class="math">Square says you owe: <b>'+m(S.x.before)+'</b><br>You handed in: <b>'+m(S.x.handed)+'</b><br>'+(c.short&&c.rec?'Saved ✓':c.short?'You still owe: <b>'+m(c.short)+'</b> (carries to your next shift)':(c.over?'That\'s <b>'+m(c.over)+'</b> more than Square says (saved and reported)':'All settled ✓'))+'</div></div>'+
    (S.x.okd?'':'<p class="say">'+esc(first(c.who))+', is this right?</p><div class="half"><button class="btn gbtn" onclick="okd(1)">Yes ✓</button><button class="btn btn2" onclick="okd(0)">No</button></div>')+
-   (c.short&&c.pid?whyV('SERVER',-1,c.pid):'')+
+   (c.short&&c.pid&&!c.rec?whyV('SERVER',-1,c.pid):'')+
    '<p class="say">Put the cash in <b>today\'s envelope</b>.</p><button class="btn" onclick="S.x.cres=null;S.x.okd=0;S.v=S.x.ret;load(false)">Done</button>';
   return h}
  h+='<h2>Collect from '+esc(first(r.name))+'</h2>'+(r.got===null?mathBox(r):'')+'<p class="say"><b>'+esc(first(r.name))+'</b> hands you <b>'+md(amt)+'</b>.<br>Count it in front of them.</p>'+fresh();
@@ -642,7 +655,8 @@ function ownerV(){var w=W(),b=w.bal||{},h=noticesV()+vaCard();
  P.forEach(function(p){h+='<div style="padding:10px 0;border-bottom:1px solid #eee"><div class="row"><span>'+esc(pLine(p))+'</span><span class="sm">'+esc(p.at)+'</span></div><button class="btn btn2" style="margin-top:6px;padding:10px" onclick="S.x.pid=\''+p.id+'\';S.v=\'fixp\';draw()">Fix this</button></div>'});
  h+='</div>';
  var R=rows().filter(function(r){return r.today&&(r.owes>0||r.owed>0)});
- if(R.length){h+='<div class="card"><b>Servers today</b>';R.forEach(function(r){h+='<div class="row"><span>'+esc(r.name)+(r.gone&&r.clockedOut?' <span class="sm">(clocked out '+esc(r.clockedOut)+')</span>':'')+'</span><span class="sm">'+(r.owes>0?'owes house '+m(r.owes)+' · '+(r.got!==null?'got '+m(r.got):(r.left?'LEFT':r.notReady?'not ready':'waiting')):'')+(r.shifts&&r.shifts.length>1?' · '+r.shifts.map(function(x,i){return 'shift '+(i+1)+': '+(x[2]>0?'owes '+m(x[2]):x[2]<0?'pays '+m(-x[2]):'even')}).join(', '):'')+(r.owed>0?' house pays '+m(r.owed)+(r.paid!==null?' · paid '+m(r.paid):''):'')+'</span></div>'});h+='</div>'}
+ if(R.length){h+='<div class="card"><b>Servers today</b>';R.forEach(function(r){h+='<div class="row"><span style="cursor:pointer;text-decoration:underline dotted" onclick="srTog(\''+esc(r.key)+'\')">'+esc(r.name)+(r.gone&&r.clockedOut?' <span class="sm">(clocked out '+esc(r.clockedOut)+')</span>':'')+'</span><span class="sm">'+(r.owes>0?'owes house '+m(r.owes)+' · '+(r.got!==null?'got '+m(r.got):(r.left?'LEFT':r.notReady?'not ready':'waiting')):'')+(r.shifts&&r.shifts.length>1?' · '+r.shifts.map(function(x,i){return 'shift '+(i+1)+': '+(x[2]>0?'owes '+m(x[2]):x[2]<0?'pays '+m(-x[2]):'even')}).join(', '):'')+(r.owed>0?' house pays '+m(r.owed)+(r.paid!==null?' · paid '+m(r.paid):''):'')+'</span></div>'+(S.x.sr===r.key?srBox(r):'')});h+='<div class="sm">Tap a name to see their shift report.</div></div>'}
+ if((w.slip||[]).length){var st=0;w.slip.forEach(function(x){st+=Number(x.amt)||0});h+='<div class="card"><b>Slippage</b> <span class="sm">(only you see this · last 14 days · total '+(st<0?'−':'+')+m(Math.abs(st))+')</span>'+w.slip.map(function(x){return '<div class="row"><span class="sm">'+esc(x.day.slice(5))+' '+esc(x.what==='SHORT'?first(x.other||'')+' handed in less':(x.box||'')+' count')+' · '+esc(first(x.by||''))+'</span><span class="v">'+(Number(x.amt)<0?'−':'+')+m(Math.abs(Number(x.amt)||0))+'</span></div>'}).join('')+'</div>'}
  var G=w.log||[];if(G.length){h+='<div class="card"><b>Today\'s log</b>';G.forEach(function(e){h+='<div style="padding:6px 0;border-bottom:1px solid #f0ebe4"><div class="row"><span>'+esc(gLine(e))+'</span><span class="sm">'+esc(e.at.split(' ').slice(1).join(' '))+'</span></div>'+(e.what==='COUNT'&&e.should!==null?'<div class="sm">counted '+m(e.amt)+' · should be '+m(e.should)+' · off '+m(e.off)+'</div>':'')+'</div>'});h+='</div>'}
  if(w.lastSummary)h+='<div class="card"><b>Last night\'s summary</b><div class="math">'+esc(w.lastSummary).replace(/\n/g,'<br>')+'</div></div>';
  h+='<p class="muted">If you\'re at the store:</p>'+bigB('go(\'collect\')','💵','Collect cash from a server','',needCollect(false).length)+bigB('startStore()','🛒','Store run','',0)+bigB('S.x.mgr=1;draw()','📋','Do a manager checklist','Start the day / Take over / Close',0);
@@ -686,7 +700,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612042338',lastChk=0;
+var APPV='202612050300',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -702,7 +716,7 @@ var APPV='202612042338',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612042338'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612050300'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
  if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v)&&!S.va)load(false,true,function(){if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v))draw()})}
 var hidAt=0;document.addEventListener('visibilitychange',function(){if(document.hidden){hidAt=Date.now();return}S.x.away=hidAt&&Date.now()-hidAt>180000?1:0;if(S.x.away&&S.x.newV&&!S.f){location.reload();return}lastChk=0;autoFresh()}); // owner 12/4: new version only after 3+ min away, never mid-use
 window.addEventListener('focus',function(){autoFresh()});
