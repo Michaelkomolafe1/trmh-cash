@@ -79,7 +79,7 @@ var BOX={DRAWER:'the drawer',SPARE:'the SAFE CASH bag',TOMORROW:'the SAFE CASH b
 var S={t:localStorage.getItem('trmh_t'),me:localStorage.getItem('trmh_me'),d:null,v:'home',f:null,c:null,x:{}};
 try{if(S.t){S.d=JSON.parse(localStorage.getItem('trmh_d3')||'null');if(S.d&&S.d.me!==S.me)S.d=null}}catch(e){S.d=null}
 function W(){return (S.d&&S.d.w)||{}}
-function setD(d){if(!d)return;if(S.va&&d.viewAs!==S.va)return;S.d=d;if(S.va)return;try{localStorage.setItem('trmh_d3',JSON.stringify(d))}catch(e){}}
+function setD(d){if(!d)return;if(S.va&&d.viewAs!==S.va)return;S.d=d;S.gotAt=Date.now();S.loadErr=0;if(S.va)return;try{localStorage.setItem('trmh_d3',JSON.stringify(d))}catch(e){}}
 function $(i){return document.getElementById(i)}
 function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function m(x){return '$'+Number(x||0).toFixed(2)}
@@ -97,7 +97,7 @@ function call(fn,args,ok,o){o=o||{};if(S.va){if(fn==='wState'||fn==='wRefresh'){
   .then(function(r){return r.json()}).then(function(j){clearTimeout(tm);if(j.ok){ridDone();busy(false);if(j.d)setD(j.d);ok(j.r,j.d)}else if(/Still saving/.test(j.err||'')&&(o.waits=(o.waits||0)+1)<=6){setTimeout(go1,10000)}else{ridDone();fail(j.err)}})
   .catch(function(){clearTimeout(tm);if(--tries>0)return go1();if(!rd)setTimeout(function(){load(false,true)},1500);fail(rd?'Slow or no connection. Check your internet and try again.':'No signal. Tap the same button again when you have signal. It will not save twice.')})};go1()}
 function out(){localStorage.removeItem('trmh_t');localStorage.removeItem('trmh_d3');S.t=null;S.d=null;S.f=null;S.v='home';draw()}
-function load(fresh,quiet,then){S.loadErr=0;call(fresh?'wRefresh':'wState',[S.t],function(d){setD(d);var a=document.activeElement;if(then)then();else if(!(quiet&&a&&a.tagName==='INPUT'))draw()},{quiet:!!quiet,fail:function(){S.loadErr=1;if(!S.d)draw()}})}
+function load(fresh,quiet,then){S.loadErr=0;call(fresh?'wRefresh':'wState',[S.t],function(d){setD(d);var a=document.activeElement;if(then)then();else if(!(quiet&&a&&a.tagName==='INPUT'))draw()},{quiet:!!quiet,fail:function(){S.loadErr=1;if(!S.f&&!busyTyping())draw()}})}
 function retryV(){return '<div class="card" style="text-align:center"><p class="say">Can\'t connect right now.</p><p class="muted">Check the wifi or your phone signal.</p><div class="card" style="text-align:left"><b>App still not working?</b><div class="say" style="margin-top:6px">Put all server cash in <b>today\'s envelope</b>. Don\'t pay anyone and don\'t do store runs until the app works. Then do it in the app.</div></div><button class="btn" onclick="S.loadErr=0;NAMES?load(false):getNames()">Try again</button></div>'}
 function getNames(){call('appNames',[],function(n){NAMES=n;draw()},{quiet:1,fail:function(){S.loadErr=1;draw()}})}
 function go(v){S.v=v;try{history.pushState({v:v},'')}catch(e){}window.scrollTo(0,0);draw()}
@@ -112,9 +112,12 @@ function draw(){
  if(!S.d||!S.d.w){if(S.loadErr){a.innerHTML=retryV();return}a.innerHTML='<p class="muted">Loading…</p>';if(!S.loading){S.loading=1;load(false,false,function(){S.loading=0;draw()})}return}
  var V={home:homeV,flow:flowV,collect:collectV,one:oneV,oldersafe:olderSafeV,store:storeV,owner:ownerV,fixp:fixpV,payone:payoneV};
  var gq=(S.x.gotQ||[]).filter(function(q){return !q.done})[0];
- a.innerHTML=vaBar()+(gq&&!S.va?gotFull(gq):(V[S.v]||homeV)());a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade');
+ a.innerHTML=vaBar()+freshBar()+(gq&&!S.va?gotFull(gq):(V[S.v]||homeV)());a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade');
  var f=a.querySelector('[data-focus]');if(f)setTimeout(function(){f.focus()},60);
 }
+function freshBar(){if(!/^(home|owner|collect)$/.test(S.v)||S.f)return '';var age=S.gotAt?Date.now()-S.gotAt:Infinity;if(age<180000&&!S.loadErr)return '';
+ var t=S.gotAt?new Date(S.gotAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
+ return '<div class="chip '+(S.loadErr?'bad':'mid')+'" onclick="S.loadErr=0;load(true,true)" style="cursor:pointer">'+(S.loadErr?'Couldn\'t update the numbers. ':'Updating… ')+(t?'These are from '+t+'. ':'')+'<b>Tap here to update</b></div>'}
 function login(){
  if(!NAMES)return '<p class="muted">Loading…</p>';
  return '<div class="card"><h2>Sign in</h2><label>Your name</label><select id="nm"><option value="">Pick your name</option>'+NAMES.map(function(n){return '<option'+(n===S.me?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select>'+
@@ -366,6 +369,8 @@ function collectCard(r,inClose){var self=r.name===S.me,k=esc(r.key),w=W();
  var h='<div class="card pcard '+stc+(r.clockedOut?' gone':'')+'"><div class="row"><span class="pn">'+esc(r.name)+'</span>';
  if(owes>0)h+='<span class="pill p-owes">Owes house '+md(owes)+'</span></div>';else if(left>=1)h+='<span class="pill p-gets">House pays '+md(left)+'</span></div>';else h+='<span class="pill p-even">Even</span></div>';
  if(!r.today)h+='<div class="sm">From '+esc(wk(r.day))+'</div>';
+ if(r.today&&r.gone&&owes>0&&r.clockedOut)h+='<div class="chip bad">Clocked out at '+esc(r.clockedOut)+'. Still owes the house '+md(owes)+'.</div>';
+ h+=shiftsBox(r);
  if(r.gone&&r.today&&!self&&!(owes>0)&&!r.forgiven&&!(r.open||[]).length){var gf=esc(first(r.name));/* owner 12/4: left already = clean card, no explanations */
   return h+(r.clockedOut?'<div class="sm"><b>Left '+esc(r.clockedOut)+'</b></div>':'')+'<div class="do n">'+(left>=1?'<b>'+md(left)+'</b> on '+gf+'\'s paycheck':'Nothing to hand over')+'</div><button class="btn" onclick="checkOut(\''+k+'\')">Check out ✓</button></div>'}
  var ng=(r.noGrat||[]).filter(function(x){return typeof x==='object'});
@@ -454,6 +459,11 @@ function mark(what,key){var r=rows().filter(function(x){return x.key===key})[0];
  call('wDo',[S.t,what,{key:key,name:r.name,amt:r.stillOwes||r.owes,note:note}],function(){toast(what==='left'?'Saved ✓ Carries to their next shift':'Saved');if(S.v==='one'){S.x.cres=null;S.v=S.x.ret||'collect'}draw()},{state:1})}
 function freshFor(key){if(S.x.freshKey===key)return;S.x.freshKey=key;S.x.checkedAt=null;load(true,true,function(){S.x.checkedAt=new Date();draw()})}
 function fresh(){var t=S.x.checkedAt;return '<div class="row" style="margin:6px 0 10px"><span class="sm">'+(t?'Square checked '+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' ✓':'<span class="spin" style="display:inline-block;width:12px;height:12px;border-width:2px;vertical-align:-2px"></span> Checking Square…')+'</span><a href="#" class="sm" onclick="S.x.freshKey=null;freshFor(S.x.key||\'list\');return false">↻ Refresh</a></div>'}
+function shiftsBox(r){var L=r.today&&r.shifts;if(!L||L.length<2)return '';var t=function(d){return d>0?'Owes house '+md(d):d<0?'House pays '+md(-d):'Even'};
+ var h='<div class="card" style="background:var(--bg)"><b>'+L.length+' shifts today</b>';
+ L.forEach(function(x,i){h+='<div class="row"><span>Shift '+(i+1)+' <span class="sm">'+esc(x[0])+' – '+(x[1]?esc(x[1]):'now')+'</span></span><span class="v">'+t(x[2])+'</span></div>'});
+ var owes=r.got!==null?r.stillOwes:r.owes,left=Math.round((r.owed-Number(r.paid||0))*100)/100;
+ return h+'<div class="row" style="border-top:1px solid #0002;padding-top:6px"><span><b>Whole day</b></span><span class="v"><b>'+(owes>0?'Owes house '+md(owes):left>=1?'House pays '+md(left):'Even')+'</b></span></div><div class="sm">Settle the whole day once.</div></div>'}
 function mathBox(r){if(r.tips===null||r.tips===undefined)return '';var tg=Number(r.togo||0),nct=Math.round((r.tips-tg)*100)/100,d=Math.round((r.tips-r.cash)*100)/100,hasG=r.grat!==null&&r.grat!==undefined,ct=hasG?Math.round((nct-r.grat)*100)/100:0,R=function(a,b,top){return '<div class="row"'+(top?' style="border-top:1px solid #0002;padding-top:6px"':'')+'><span>'+a+'</span><span class="v">'+b+'</span></div>'};
  return '<div class="card" style="background:var(--bg)"><div class="sm" style="margin-bottom:6px"><b>Same as their shift report</b> (TIP DETAILS)</div>'+
  (hasG?R('18% gratuity',m(r.grat))+R('+ Card tips',m(ct)):'')+R((hasG?'= ':'')+'<b>Non-cash tips</b>','<b>'+m(nct)+'</b>',hasG)+(tg>0?R('+ Takeout Fees <span class="sm">(theirs, in Service charges)</span>',m(tg)):'')+R('− <b>Cash sales</b>','<b>'+m(r.cash)+'</b>')+
@@ -632,7 +642,7 @@ function ownerV(){var w=W(),b=w.bal||{},h=noticesV()+vaCard();
  P.forEach(function(p){h+='<div style="padding:10px 0;border-bottom:1px solid #eee"><div class="row"><span>'+esc(pLine(p))+'</span><span class="sm">'+esc(p.at)+'</span></div><button class="btn btn2" style="margin-top:6px;padding:10px" onclick="S.x.pid=\''+p.id+'\';S.v=\'fixp\';draw()">Fix this</button></div>'});
  h+='</div>';
  var R=rows().filter(function(r){return r.today&&(r.owes>0||r.owed>0)});
- if(R.length){h+='<div class="card"><b>Servers today</b>';R.forEach(function(r){h+='<div class="row"><span>'+esc(r.name)+'</span><span class="sm">'+(r.owes>0?'owes house '+m(r.owes)+' · '+(r.got!==null?'got '+m(r.got):(r.left?'LEFT':r.notReady?'not ready':'waiting')):'')+(r.owed>0?' house pays '+m(r.owed)+(r.paid!==null?' · paid '+m(r.paid):''):'')+'</span></div>'});h+='</div>'}
+ if(R.length){h+='<div class="card"><b>Servers today</b>';R.forEach(function(r){h+='<div class="row"><span>'+esc(r.name)+(r.gone&&r.clockedOut?' <span class="sm">(clocked out '+esc(r.clockedOut)+')</span>':'')+'</span><span class="sm">'+(r.owes>0?'owes house '+m(r.owes)+' · '+(r.got!==null?'got '+m(r.got):(r.left?'LEFT':r.notReady?'not ready':'waiting')):'')+(r.shifts&&r.shifts.length>1?' · '+r.shifts.map(function(x,i){return 'shift '+(i+1)+': '+(x[2]>0?'owes '+m(x[2]):x[2]<0?'pays '+m(-x[2]):'even')}).join(', '):'')+(r.owed>0?' house pays '+m(r.owed)+(r.paid!==null?' · paid '+m(r.paid):''):'')+'</span></div>'});h+='</div>'}
  var G=w.log||[];if(G.length){h+='<div class="card"><b>Today\'s log</b>';G.forEach(function(e){h+='<div style="padding:6px 0;border-bottom:1px solid #f0ebe4"><div class="row"><span>'+esc(gLine(e))+'</span><span class="sm">'+esc(e.at.split(' ').slice(1).join(' '))+'</span></div>'+(e.what==='COUNT'&&e.should!==null?'<div class="sm">counted '+m(e.amt)+' · should be '+m(e.should)+' · off '+m(e.off)+'</div>':'')+'</div>'});h+='</div>'}
  if(w.lastSummary)h+='<div class="card"><b>Last night\'s summary</b><div class="math">'+esc(w.lastSummary).replace(/\n/g,'<br>')+'</div></div>';
  h+='<p class="muted">If you\'re at the store:</p>'+bigB('go(\'collect\')','💵','Collect cash from a server','',needCollect(false).length)+bigB('startStore()','🛒','Store run','',0)+bigB('S.x.mgr=1;draw()','📋','Do a manager checklist','Start the day / Take over / Close',0);
@@ -676,7 +686,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612041930',lastChk=0;
+var APPV='202612042338',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -689,15 +699,16 @@ var APPV='202612041930',lastChk=0;
    setTimeout(function(){b.style.transform='translateY(-100%)'},15000);load(true,true,function(){if(S.v!=='flow'&&!busyTyping())draw();done()})}
   else b.style.transform='translateY(-100%)';pulled=0},{passive:true});
 })();
-function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA')}
+function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612041930'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
- if(!S.f&&!busyTyping()&&S.v==='home')load(false,true)}
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612042338'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
+ if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v)&&!S.va)load(false,true,function(){if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v))draw()})}
 var hidAt=0;document.addEventListener('visibilitychange',function(){if(document.hidden){hidAt=Date.now();return}S.x.away=hidAt&&Date.now()-hidAt>180000?1:0;if(S.x.away&&S.x.newV&&!S.f){location.reload();return}lastChk=0;autoFresh()}); // owner 12/4: new version only after 3+ min away, never mid-use
 window.addEventListener('focus',function(){autoFresh()});
-setInterval(autoFresh,120000);
+setInterval(autoFresh,60000);
 getNames();
 draw();
+if(S.t&&S.d)setTimeout(function(){load(false,true,function(){if(!S.f&&!busyTyping())draw()})},300);
 if(S.t&&S.d)load(false,true);
 </script></body></html>
