@@ -86,8 +86,8 @@ function m(x){return '$'+Number(x||0).toFixed(2)}
 function md(x){x=Number(x||0);return x===Math.floor(x)?'$'+x:m(x)}
 function first(n){return String(n||'').split(' ')[0]}
 function toast(t,bad){var e=$('toast');e.textContent=(bad?'⚠  ':'')+t;e.style.background=bad?'#B3261E':'#2E7D32';e.classList.remove('in');void e.offsetWidth;e.style.display='block';e.classList.add('in');clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none'},bad?4000:2200)}
-function busy(on){$('busy').style.display=on?'flex':'none'}
-function call(fn,args,ok,o){o=o||{};if(S.va){if(fn==='wState'||fn==='wRefresh'){fn='wState';args=[S.t,S.va];o.state=false}else if(fn!=='appNames'){toast('View only. You are looking as '+first(S.va)+'.',true);return}}if(!o.quiet)busy(true);
+var BUSYT=null;function busy(on){var b=$('busy');b.style.display=on?'flex':'none';clearTimeout(BUSYT);if(on){b.firstChild.innerHTML='<span class="spin"></span>Working…';BUSYT=setTimeout(function(){b.firstChild.innerHTML='<span class="spin"></span><span>Still working… Google or Square is slow.<br><span class="sm">Keep this open. It will not save twice.</span></span>'},12000)}}
+function call(fn,args,ok,o){o=o||{};if(S.va){if(fn==='wState'||fn==='wRefresh'){fn='wState';args=[S.t,S.va];o.state=false}else if(fn!=='appNames'){toast('View only. You are looking as '+first(S.va)+'.',true);return}}if((fn==='wState'||fn==='wRefresh')&&S.d&&S.d.w)o.quiet=true; /* owner 12/4: show what we have, refresh in the background */if(!o.quiet)busy(true);
  var rd=/^(wState|wRefresh|appNames|appLogin)$/.test(fn),tries=rd?3:2,ik=rd?'':fn+'|'+JSON.stringify((args||[]).slice(1)),RP={};try{RP=JSON.parse(localStorage.getItem('trmh_rid')||'{}')}catch(e){}
  var rid=rd?'':(RP[ik]||(Date.now().toString(36)+Math.random().toString(36).slice(2,8)));if(!rd){RP[ik]=rid;try{localStorage.setItem('trmh_rid',JSON.stringify(RP))}catch(e){}}
  var ridDone=function(){if(rd)return;try{var P=JSON.parse(localStorage.getItem('trmh_rid')||'{}');delete P[ik];localStorage.setItem('trmh_rid',JSON.stringify(P))}catch(e){}};
@@ -676,7 +676,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612041753',lastChk=0;
+var APPV='202612041930',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -692,9 +692,9 @@ var APPV='202612041753',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612041753'){if(!S.f&&!busyTyping()){location.reload();return}S.x.newV=1}}).catch(function(){});
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612041930'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
  if(!S.f&&!busyTyping()&&S.v==='home')load(false,true)}
-document.addEventListener('visibilitychange',function(){if(!document.hidden){lastChk=0;autoFresh()}});
+var hidAt=0;document.addEventListener('visibilitychange',function(){if(document.hidden){hidAt=Date.now();return}S.x.away=hidAt&&Date.now()-hidAt>180000?1:0;if(S.x.away&&S.x.newV&&!S.f){location.reload();return}lastChk=0;autoFresh()}); // owner 12/4: new version only after 3+ min away, never mid-use
 window.addEventListener('focus',function(){autoFresh()});
 setInterval(autoFresh,120000);
 getNames();
