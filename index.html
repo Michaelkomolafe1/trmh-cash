@@ -86,20 +86,46 @@ function m(x){return '$'+Number(x||0).toFixed(2)}
 function md(x){x=Number(x||0);return x===Math.floor(x)?'$'+x:m(x)}
 function first(n){return String(n||'').split(' ')[0]}
 function toast(t,bad){var e=$('toast');e.textContent=(bad?'⚠  ':'')+t;e.style.background=bad?'#B3261E':'#2E7D32';e.classList.remove('in');void e.offsetWidth;e.style.display='block';e.classList.add('in');clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none'},bad?4000:2200)}
-var BUSYT=null;function busy(on){var b=$('busy');b.style.display=on?'flex':'none';clearTimeout(BUSYT);if(on){b.firstChild.innerHTML='<span class="spin"></span>Working…';BUSYT=setTimeout(function(){b.firstChild.innerHTML='<span class="spin"></span><span>Still working… Google or Square is slow.<br><span class="sm">Keep this open. It will not save twice.</span></span>'},12000)}}
+var BUSYT=null,BUSYTRY=null,SLOWMS=15000;function busy(on){var b=$('busy');b.style.display=on?'flex':'none';clearTimeout(BUSYT);if(!on)BUSYTRY=null;if(on){b.firstChild.innerHTML='<span class="spin"></span>Working…';BUSYT=setTimeout(slowMsg,SLOWMS)}}
+/* 12/9 app trouble log: after 15 s show a plain message + Try again instead of an endless spinner */
+function slowMsg(){var b=$('busy');if(b.style.display==='none')return;b.firstChild.innerHTML='<span id="slowmsg"><b>Taking too long.</b><br>Check your signal, or use the office computer.<br><button class="btn" id="tryag" onclick="tryAgain()" style="margin-top:12px">Try again</button></span>'}
+function tryAgain(){var f=BUSYTRY;if(f)f();else busy(false)}
+function slowV(){return '<div class="card" style="text-align:center"><p class="say"><b>Taking too long.</b></p><p class="muted">Check your signal, or use the office computer.</p><button class="btn" onclick="S.slowNames=0;getNames();draw()">Try again</button></div>'}
+/* device info (no names, no codes): iPhone/Android/desktop, browser + version, online/offline */
+function devInfo(){try{var u=navigator.userAgent||'',m,os,b='other';
+ if(/iPhone|iPad|iPod/.test(u)){m=u.match(/OS (\d+)[_.](\d+)/);os=(/iPad/.test(u)?'iPad':'iPhone')+(m?' iOS '+m[1]+'.'+m[2]:'')}
+ else if(/Android/.test(u)){m=u.match(/Android (\d+(?:\.\d+)?)/);os='Android'+(m?' '+m[1]:'')}
+ else os='desktop'+(/Windows/.test(u)?' Windows':/CrOS/.test(u)?' Chromebook':/Mac OS X/.test(u)?' Mac':/Linux/.test(u)?' Linux':'');
+ if(m=u.match(/EdgA?\/(\d+)/))b='Edge '+m[1];else if(m=u.match(/SamsungBrowser\/(\d+)/))b='Samsung Internet '+m[1];else if(m=u.match(/CriOS\/(\d+)/))b='Chrome '+m[1];else if(m=u.match(/FxiOS\/(\d+)/))b='Firefox '+m[1];else if(m=u.match(/Firefox\/(\d+)/))b='Firefox '+m[1];else if(m=u.match(/Chrome\/(\d+)/))b='Chrome '+m[1];else if(m=u.match(/Version\/(\d+(?:\.\d+)?).*Safari/))b='Safari '+m[1];else if(/iPhone|iPad|iPod/.test(u))b='Safari (home screen)';
+ return os+' · '+b+' · '+(navigator.onLine===false?'offline':'online')+(standalone()?' · home-screen app':'')+' · app '+(typeof APPV==='string'?APPV:'?')}catch(e){return 'unknown device'}}
+function pid(){var p=null;try{p=localStorage.getItem('trmh_pid')}catch(e){}if(!p){p=Date.now().toString(36)+Math.random().toString(36).slice(2,10);try{localStorage.setItem('trmh_pid',p)}catch(e){}}return p}
+/* fire-and-forget trouble report (max 20 per phone per day here AND on the server); never blocks the screen */
+var REPSEEN={};function rep(what,ms){try{what=String(what||'').slice(0,200);if(/^js|^promise/.test(what)){if(REPSEEN[what])return;REPSEEN[what]=1}
+ var d=new Date().toDateString(),R={};try{R=JSON.parse(localStorage.getItem('trmh_rep')||'{}')}catch(e){}if(R.d!==d)R={d:d,n:0};if(R.n>=20)return;R.n++;try{localStorage.setItem('trmh_rep',JSON.stringify(R))}catch(e){}
+ var a=[pid(),S.t||'',S.me||'',what,ms==null?'':Math.round(ms/100)/10,devInfo()];if(navigator.onLine===false){repQ(a);return}repSend(a)}catch(e){}}
+function repSend(a){try{fetch(window.API,{method:'POST',redirect:'follow',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:'appTrouble',args:a})}).then(function(){},function(){repQ(a)})}catch(e){}}
+function repQ(a){try{var q=JSON.parse(localStorage.getItem('trmh_repq')||'[]');q.push(a);localStorage.setItem('trmh_repq',JSON.stringify(q.slice(-5)))}catch(e){}}
+function repFlush(){try{var q=JSON.parse(localStorage.getItem('trmh_repq')||'[]');if(!q.length||navigator.onLine===false)return;localStorage.removeItem('trmh_repq');q.forEach(repSend)}catch(e){}}
+window.addEventListener('online',repFlush);
+window.addEventListener('error',function(e){rep('js error: '+String(e&&e.message||'error').slice(0,150)+(e&&e.lineno?' (line '+e.lineno+')':''))});
+window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;rep('promise error: '+String(r&&r.message||r).slice(0,150))});
 function call(fn,args,ok,o){o=o||{};if(S.va){if(fn==='wState'||fn==='wRefresh'){fn='wState';args=[S.t,S.va];o.state=false}else if(fn!=='appNames'){toast('View only. You are looking as '+first(S.va)+'.',true);return}}if((fn==='wState'||fn==='wRefresh')&&S.d&&S.d.w)o.quiet=true; /* owner 12/4: show what we have, refresh in the background */if(!o.quiet)busy(true);
+ var t0=Date.now(),slowSent=0,gen=0,cur=null,slowT=null,armSlow=function(){clearTimeout(slowT);slowT=setTimeout(function(){slowSent=1;rep('slow: '+fn+' still waiting after '+Math.round((Date.now()-t0)/1000)+' s'+(o.quiet?' (background)':''),Date.now()-t0);if(o.onSlow)o.onSlow()},SLOWMS)};armSlow();
+ var fin=function(){clearTimeout(slowT);if(slowSent)rep('slow: '+fn+' finished after '+Math.round((Date.now()-t0)/1000)+' s',Date.now()-t0);repFlush()};
  var rd=/^(wState|wRefresh|appNames|appLogin)$/.test(fn),tries=rd?3:2,ik=rd?'':fn+'|'+JSON.stringify((args||[]).slice(1)),RP={};try{RP=JSON.parse(localStorage.getItem('trmh_rid')||'{}')}catch(e){}
  var rid=rd?'':(RP[ik]||(Date.now().toString(36)+Math.random().toString(36).slice(2,8)));if(!rd){RP[ik]=rid;try{localStorage.setItem('trmh_rid',JSON.stringify(RP))}catch(e){}}
  var ridDone=function(){if(rd)return;try{var P=JSON.parse(localStorage.getItem('trmh_rid')||'{}');delete P[ik];localStorage.setItem('trmh_rid',JSON.stringify(P))}catch(e){}};
+ if(!o.quiet)BUSYTRY=function(){if(rd){/* read: start a fresh try, ignore the stuck one */var a=cur;tries=3;busy(true);BUSYTRY=BT;armSlow();go1();try{if(a)a.abort()}catch(e){}}
+  else{/* money action: never resend. Keep the first try running (same rid = it can't save twice) and re-check what was saved */busy(false);toast('Checking what was saved…');load(false,true,function(){draw();toast('Checked. If it is not saved, tap the same button again. It will not save twice.')})}};var BT=BUSYTRY;
  var fail=function(e){busy(false);var msg=String(e&&e.message||e);if(msg.indexOf('SIGNIN')>=0){out();toast('Please sign in again',true);return}if(o.quiet){if(o.fail)o.fail(msg);return}if(/only owed|Already paid|already counted|not found\. Refresh/i.test(msg)){toast('Already saved ✓');load(false,true);return}toast(msg.replace(/^Error:\s*/,''),true);if(o.fail)o.fail(msg)};
- var go1=function(){var ac=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ac)ac.abort()},fn==='wRefresh'?45000:30000);
+ var go1=function(){var g=++gen,ac=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ac)ac.abort()},fn==='wRefresh'?45000:30000);cur=ac;
   fetch(window.API,{method:'POST',redirect:'follow',credentials:'omit',signal:ac?ac.signal:undefined,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args,state:!!o.state,rid:rid})})
-  .then(function(r){return r.json()}).then(function(j){clearTimeout(tm);if(j.ok){ridDone();busy(false);if(j.d)setD(j.d);ok(j.r,j.d)}else if(/Still saving/.test(j.err||'')&&(o.waits=(o.waits||0)+1)<=6){setTimeout(go1,10000)}else{ridDone();fail(j.err)}})
-  .catch(function(){clearTimeout(tm);if(--tries>0)return go1();if(!rd)setTimeout(function(){load(false,true)},1500);fail(rd?'Slow or no connection. Check your internet and try again.':'No signal. Tap the same button again when you have signal. It will not save twice.')})};go1()}
+  .then(function(r){return r.json()}).then(function(j){clearTimeout(tm);if(g!==gen)return;if(j.ok){fin();ridDone();busy(false);if(j.d)setD(j.d);ok(j.r,j.d)}else if(/Still saving/.test(j.err||'')&&(o.waits=(o.waits||0)+1)<=6){setTimeout(go1,10000)}else{fin();if(/Exception|TypeError|ReferenceError|is not defined|timed out|Service|too many times/i.test(j.err||''))rep('failed: '+fn+' server error: '+String(j.err).slice(0,120),Date.now()-t0);ridDone();fail(j.err)}})
+  .catch(function(){clearTimeout(tm);if(g!==gen)return;if(--tries>0)return go1();fin();rep('failed: '+fn+' no answer (network)',Date.now()-t0);if(!rd)setTimeout(function(){load(false,true)},1500);fail(rd?'Slow or no connection. Check your internet and try again.':'No signal. Tap the same button again when you have signal. It will not save twice.')})};go1()}
 function out(){localStorage.removeItem('trmh_t');localStorage.removeItem('trmh_d3');S.t=null;S.d=null;S.f=null;S.va=null;S.v='home';draw()}
 function load(fresh,quiet,then){S.loadErr=0;call(fresh?'wRefresh':'wState',[S.t],function(d){setD(d);var a=document.activeElement;if(then)then();else if(!(quiet&&a&&a.tagName==='INPUT'))draw()},{quiet:!!quiet,fail:function(){S.loadErr=1;if(!S.f&&!busyTyping())draw()}})}
 function retryV(){return '<div class="card" style="text-align:center"><p class="say">Can\'t connect right now.</p><p class="muted">Check the wifi or your phone signal.</p><div class="card" style="text-align:left"><b>App still not working?</b><div class="say" style="margin-top:6px">Put all server cash in <b>today\'s envelope</b>. Don\'t pay anyone and don\'t do store runs until the app works. Then do it in the app.</div></div><button class="btn" onclick="S.loadErr=0;NAMES?load(false):getNames()">Try again</button></div>'}
-function getNames(){call('appNames',[],function(n){NAMES=n;draw()},{quiet:1,fail:function(){S.loadErr=1;draw()}})}
+function getNames(){call('appNames',[],function(n){NAMES=n;S.slowNames=0;draw()},{quiet:1,onSlow:function(){if(!NAMES){S.slowNames=1;draw()}},fail:function(){S.loadErr=1;draw()}})}
 function go(v){S.v=v;try{history.pushState({v:v},'')}catch(e){}window.scrollTo(0,0);draw()}
 function home(){S.v='home';S.f=null;S.c=null;S.x.freshKey=null;S.x.focus=null;S.x.diff=0;S.x.pickOther=0;try{history.pushState({v:'home'},'')}catch(e){}window.scrollTo(0,0);if(S.d&&S.d.w){draw();load(false,true)}else load(false,false)}
 window.addEventListener('popstate',function(){if(S.f){/* stay in the checklist */try{history.pushState({v:S.v},'')}catch(e){}return}S.v='home';draw()});
@@ -119,12 +145,12 @@ function freshBar(){if(!/^(home|owner|collect)$/.test(S.v)||S.f)return '';var ag
  var t=S.gotAt?new Date(S.gotAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
  return '<div class="chip '+(S.loadErr?'bad':'mid')+'" onclick="S.loadErr=0;load(true,true)" style="cursor:pointer">'+(S.loadErr?'Couldn\'t update the numbers. ':'Updating… ')+(t?'These are from '+t+'. ':'')+'<b>Tap here to update</b></div>'}
 function login(){
- if(!NAMES)return '<p class="muted">Loading…</p>';
+ if(!NAMES)return S.slowNames?slowV():'<p class="muted">Loading…</p>';
  return '<div class="card"><h2>Sign in</h2><label>Your name</label><select id="nm"><option value="">Pick your name</option>'+NAMES.map(function(n){return '<option'+(n===S.me?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select>'+
  '<label>Your code (same as your Square passcode)</label><input id="pc" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="••••">'+
  '<button class="btn" onclick="doLogin()">Sign in</button><p class="sm">First time? Type your Square passcode. That becomes your code here too.</p></div>'}
 function doLogin(){var n=$('nm').value,c=$('pc').value;if(!n){toast('Pick your name',true);return}
- call('appLogin',[n,c],function(r){if(!r.ok){toast(r.msg,true);return}S.t=r.token;S.me=r.name;localStorage.setItem('trmh_t',r.token);localStorage.setItem('trmh_me',r.name);toast(r.setup?'Code saved. You are in.':'Signed in');S.d=null;S.v='home';load(true,false)})}
+ call('appLogin',[n,c,devInfo()],function(r){if(!r.ok){toast(r.msg,true);return}S.t=r.token;S.me=r.name;localStorage.setItem('trmh_t',r.token);localStorage.setItem('trmh_me',r.name);toast(r.setup?'Code saved. You are in.':'Signed in');S.d=null;S.v='home';load(true,false)})}
 var DP=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();DP=e});
 function standalone(){return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}
 function isIOS(){return /iPhone|iPad|iPod/.test(navigator.userAgent)}
@@ -812,7 +838,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612090615',lastChk=0;
+var APPV='202612090641',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -828,7 +854,7 @@ var APPV='202612090615',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612090615'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612090641'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
  if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v)&&!S.va)load(false,true,function(){if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v))draw()})}
 var hidAt=0;document.addEventListener('visibilitychange',function(){if(document.hidden){hidAt=Date.now();return}S.x.away=hidAt&&Date.now()-hidAt>180000?1:0;if(S.x.away&&S.x.newV&&!S.f){location.reload();return}lastChk=0;autoFresh()}); // owner 12/4: new version only after 3+ min away, never mid-use
 window.addEventListener('focus',function(){autoFresh()});
