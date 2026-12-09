@@ -204,15 +204,15 @@ function nextJob(){var w=W();if(!w||w.closed===undefined)return null;
   else return {k:'open',ic:'🌅',t:hello(),b:'Start',fn:"startFlow('open')",plain:1,late:lt,tag:tg}}
  var out=outList().filter(function(r){return r.clockedOut&&r.name!==S.me&&!r.notReady});
  if(!w.closed&&out.length){var r=out[0];return {k:'co-'+r.key,ic:'🧾',t:'Check out '+first(r.name),sub:first(r.name)+' clocked out at '+r.clockedOut+'.',b:'Check out',fn:"S.x.focus='"+r.key+"';go('collect')",late:(r.outMin||0)>20}}
- if(w.safe&&w.fresh&&!w.owner&&w.opened&&!w.closed)return {k:'fresh',ic:'🔐',t:'Fresh start: count the safe',sub:'Count everything in the safe once, with last night\'s envelope. Then the safe opens again.',b:'Start',fn:"startFlow('safe')"};
- if(w.safe&&w.opened&&!w.closed&&(w.sealedN>0||(!w.safeCounted&&!w.owner)))return {k:'safe'+(w.safeCounted?'-env':''),ic:'🔐',t:'Count the safe',sub:w.safeCounted?w.sealedN+' sealed envelope'+(w.sealedN>1?'s':'')+' to count.':'Every day. Not counted yet today.',b:'Start',fn:"startFlow('safe')"};
+ if(w.safe&&w.fresh&&!w.owner&&!w.closed&&w.hourNow<w.closeH-1)return {k:'fresh',ic:'🔐',t:'Fresh start: count the safe',sub:'Count everything in the safe once, with last night\'s envelope. Then the safe opens again.',b:'Start',fn:"startFlow('safe')"};
+ /* owner 12/9b: no full-screen daily safe job; Lisa/Chef use the Count the safe button on home any time */
  if(!w.closed&&w.hourNow>=w.closeH-1){var ac=w.ask_close;
   if(ac&&ac.to===S.me&&ac.by!==S.me)return {k:'close',ic:'🌙',t:'Close for the night',sub:first(ac.by)+' says you\'re closing tonight ('+w.closeLabel+' close).',b:'Start closing',fn:"startFlow('close')",late:w.hourNow>=w.closeH+1};
   if(ac&&ac.to!==S.me&&!(ac.mins>=(w.askMin||15)&&w.hourNow>=w.closeH+0.25))return null;
   if(!ac&&!w.owner&&!asked('close'))return {k:'ask-close',ask:'close'};
   return {k:'close',ic:'🌙',t:'Close for the night',sub:(ac&&ac.to!==S.me?first(ac.to)+' hasn\'t started it. Anyone can do it. ':'')+'Closing checklist ('+w.closeLabel+' close). It tells you every step.',b:'Start closing',fn:"startFlow('close')",late:w.hourNow>=w.closeH+1}}
  return null}
-function onceV(){var L=(W().once||[]),h=gotPrompts(),no=needOpen();L.forEach(function(x){var nb=no&&!(x.job&&!W().safe);h+='<div class="card" style="border:2px solid var(--g,#2E7D32)"><b>'+(x.job?'💼 Pay for a job: approved ✓':'Approved ✓')+'</b><p class="say" style="margin:6px 0">Give <b>'+esc(x.to)+'</b> <b>'+md(x.amt)+'</b>'+(x.job?' from the safe':'')+'.<br>For: '+esc(x.why)+'. No receipt needed.</p>'+
+function onceV(){var L=(W().once||[]),h=gotPrompts(),no=needOpen();L.forEach(function(x){var nb=no&&!(x.job&&!W().safe);h+='<div class="card" style="border:2px solid var(--g,#2E7D32)"><b>'+(x.job?'💼 Special duty: approved ✓':'Approved ✓')+'</b><p class="say" style="margin:6px 0">Give <b>'+esc(x.to)+'</b> <b>'+md(x.amt)+'</b>'+(x.job?' from the safe':'')+'.<br>For: '+esc(x.why)+'. No receipt needed.</p>'+
  (nb?'<div class="chip mid">Finish the morning checklist first. Then pay it.</div></div>':'')+
  (nb?'':(x.env?'<button class="btn gbtn" onclick="oncePay(\''+x.id+'\',\'ENV\')">I gave '+esc(first(x.to))+' '+md(x.amt)+' from today\'s envelope</button>':'')+
  (x.bag?'<button class="btn '+(x.env?'btn2':'gbtn')+'" onclick="oncePay(\''+x.id+'\',\'BAG\')">I gave '+esc(first(x.to))+' '+md(x.amt)+' from the safe</button>':'')+
@@ -231,18 +231,12 @@ function goV(j){return '<div class="gox'+(j.late?' urgent':'')+'">'+(j.plain?'':
 /* ---------- MANAGER: Today at a glance (owner 12/9: no dollar amounts) ---------- */
 function yn(ok,t){return '<span class="chip '+(ok?'okc':'mid')+'">'+(ok?'✓ ':'✗ ')+esc(t)+'</span>'}
 function glanceV(){var w=W();if(w.owner||S.va&&isOwner())return '';var R=function(k,v){return '<div class="row" style="padding:3px 0"><span>'+k+'</span>'+v+'</div>'},h='<div class="card"><b>Today at a glance</b>';
- var ao=w.ask_open,ac=w.ask_close;
- h+=R('Morning checklist',w.opened?yn(1,first(w.opened.by)+' '+w.opened.at):yn(0,ao?first(ao.to)+' is opening':'Not done'));
- h+=R('Safe counted',w.fresh?yn(0,'Waiting for Lisa or Chef (fresh start)'):yn(w.safeCounted,w.safeCounted?'Done today':'Not yet'));
- h+=R('Last close',w.closed?yn(1,'Tonight: '+first(w.closed.by)+' '+w.closed.at):w.closeOK?yn(1,w.lastClose?w.lastClose.day+': '+first(w.lastClose.by):'Done'):yn(0,'Not finished'+(w.yClose?' ('+w.yClose.day+')':'')));
- if(ac&&!w.closed)h+=R('Closing tonight',yn(1,first(ac.to)));
- h+=R('Today\'s envelope','<span class="sm">'+(w.holder?esc(first(w.holder)):'Nobody yet')+'</span>');
- var on=(w.onClock||[]).map(first);h+=R('Clocked in','<span class="sm" style="text-align:right">'+(on.length?esc(on.join(', ')):'Nobody')+'</span>');
- var wt=outList().map(function(r){return first(r.name)});h+=R('Checkouts waiting','<span class="sm" style="text-align:right">'+(wt.length?esc(wt.join(', ')):'None ✓')+'</span>');
- var N=[];if(ao&&ao.to===S.me&&!w.opened)N.push(first(ao.by)+' says you\'re opening today.');if(ac&&ac.to===S.me&&!w.closed)N.push(first(ac.by)+' says you\'re closing tonight.');
- var so=storeOpen();if(so)N.push('Finish your store run: save the receipt.');if(w.safe&&w.fresh)N.push('Do the fresh start count of the safe.');else if(w.safe&&!w.safeCounted&&w.opened)N.push('Count the safe.');
- if(w.joint&&!w.joint.mine)N.push('Weekly safe count with '+first(w.joint.other)+'.');(w.once||[]).forEach(function(x){if(x.job&&w.safe)N.push('Approved job pay for '+first(x.to)+'.')});
- if(N.length)h+='<div style="margin-top:6px"><b>Needs you</b>'+N.map(function(t){return '<div class="sm">• '+esc(t)+'</div>'}).join('')+'</div>';
+ /* owner 12/9 bare-bones: simple job status only (no amounts, no names lists, no notices/problems) */
+ var ao=w.ask_open,wt=outList().length;
+ h+=R('Morning checklist',w.opened?yn(1,'Done'):yn(0,ao&&!w.closed?first(ao.to)+' is opening':'Not done'));
+ if(w.safe)h+=R('Safe counted',w.fresh?yn(0,'Waiting for Lisa or Chef (fresh start)'):yn(w.safeCounted,w.safeCounted?'Done':'Not yet')); /* owner 12/9b: only Lisa/Chef see anything about the safe */
+ h+=R('Checkouts',wt&&!w.closed?yn(0,wt+' waiting'):yn(1,'None waiting'));
+ h+=R('Close',w.closed?yn(1,'Done'):!w.closeOK?yn(0,'Last night not finished'):yn(0,'Not yet'));
  return h+'</div>'}
 function jointCard(){var j=W().joint;if(!j)return '';var o=esc(first(j.other)),h='<div class="card" style="border:2px solid var(--o)"><b>🔐 Weekly safe count with '+o+'</b>';
  if(!j.cnt)return h+'<p class="say" style="margin:6px 0">Count the safe <b>together</b> with '+o+' today. Then each of you taps <b>We counted it together</b> on your own phone.</p><button class="btn" onclick="startFlow(\'safe\')">Count the safe ▶</button></div>';
@@ -255,6 +249,7 @@ function homeV(){
  var w=W(),h='';
  if(w.owner&&!S.x.mgr)return ownerV();
  var j=nextJob();if(j&&S.x.skip!==j.k)return onceV()+(j.ask?askV(j.ask):goV(j));
+ if(!w.owner)return mgrHome();
  h+=onceV()+jobsMine()+jointCard()+glanceV();
  var wait=needCollect(false).length;
  if(w.closed)h+='<div class="res okc">All done for today ✓<div class="sm">Closed by '+esc(first(w.closed.by))+' at '+esc(w.closed.at)+'</div></div>';
@@ -285,6 +280,22 @@ function homeV(){
  if(!standalone())h+='<button class="btn gbtn" onclick="inst()">📲 Put this app on my home screen</button>';
  h+='<p class="sm" style="text-align:center;margin-top:16px"><a href="#" onclick="load(true);return false">↻ Refresh</a></p>';
  return h}
+/* owner 12/9 bare-bones managers: only the jobs that apply right now, one plain line each. No totals, balances, notices, problems, forecast or logs. */
+function mgrHome(){var w=W(),h=onceV()+jobsMine()+jointCard()+glanceV(),L=[],so=storeOpen(),wt=outList();
+ if(w.closed)h+='<div class="res okc">All done for today ✓</div>';
+ if(w.holderOut&&w.holderOut.name!==S.me)L.push(bigB("startFlow('take')",'🔁','Take over the envelope',first(w.holderOut.name)+' clocked out with today\'s envelope.',0,'sug'));
+ if(!w.started)L.push(bigB("startFlow('first')",'🌅','Morning checklist','Start the day.',0,'sug'));
+ else if(!w.opened&&!w.closed)L.push(bigB("startFlow('open')",'🌅','Morning checklist','Start the day: count the drawer.',0,'sug'+(w.hourNow>=w.openH+1?' late':'')));
+ if(w.safe)L.push(bigB("startFlow('safe')",'🔐','Count the safe',w.fresh?'Fresh start: count everything in the safe once.':w.safeCounted?'Counted today ✓ Count again any time.':'Not counted yet today.',w.sealedN||0,!w.safeCounted||w.fresh?'sug':''));
+ if(!w.closed&&wt.length)L.push(bigB("S.x.focus=null;go('collect')",'🧾','Check out servers','Waiting: '+esc(wt.map(function(r){return first(r.name)}).join(', ')),wt.length));
+ if(so)L.push(bigB('startStore(1)','🛒','Store run','Back from the store? Save the receipt.',0));
+ else if(w.safe)L.push(bigB('startStore()','🛒','Store run','Buying something for the restaurant. Money from the safe.',0)); /* owner 12/9b: Lisa/Chef only */
+ L.push(bigB("go('job')",'💼','Special duty','Someone did an extra job. The owner approves it.',0));
+ if(w.started&&!w.closed)L.push(bigB("startFlow('close')",'🌙','Close for the night','Closing checklist ('+esc(w.closeLabel)+' close).',0,w.hourNow>=w.closeH-1?'sug':''));
+ h+=L.join('');
+ h+='<p class="sm" style="text-align:center;margin-top:16px"><a href="#" onclick="startFlow(\'bar\');return false">New bartender</a> · <a href="#" onclick="startFlow(\'take\');return false">Take over the envelope</a> · <a href="#" onclick="load(true);return false">↻ Refresh</a></p>';
+ if(!standalone())h+='<button class="btn gbtn" onclick="inst()">📲 Put this app on my home screen</button>';
+ return h}
 function undo(id){if(!confirm('Undo your last entry?'))return;call('wDo',[S.t,'undo',{id:id}],function(){toast('Undone. Do it again with the right number.');draw()},{state:1})}
 
 /* ---------- BILL BOXES (blind count) ---------- */
@@ -312,9 +323,7 @@ var FLOWS={
   {id:'cseal',kind:'seal',show:function(){return !!W().carry||S.x.carrySeal}},
   {id:'drawer',kind:'count',box:'DRAWER',bt:1,t:'Count the drawer with the bartender',say:function(){return '<span class="sm">✉️ First grab an empty envelope and write <b>'+esc(new Date().toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))+'</b> on it. That\'s <b>today\'s envelope</b>: keep it on you all shift.</span><br><br>Get the bartender. Count every bill and coin in the drawer together. It should be $300.'}},
   {id:'fix',kind:'fix',show:function(){return !!W().fix}},
-  {id:'fenv',kind:'fenv',show:function(){return !!(W().safe&&W().fresh&&!W().owner)}},
-  {id:'fbag',kind:'count',box:'BAG',show:function(){return !!(W().safe&&W().fresh&&!W().owner)},t:'Fresh start: count the safe',say:SAFE_SAY},
-  {id:'ybag',kind:'count',box:'BAG',show:function(){return !!W().safe&&!W().fresh&&!S.x.didFresh},t:'Count everything in the safe',say:SAFE_SAY},
+  /* owner 12/9b: no safe count in the morning checklist; Lisa/Chef use their own 'Count the safe' button any time */
   {id:'done',kind:'end',act:'open',t:'You\'re open ✓',say:'The drawer goes in the register. Keep <b>today\'s envelope</b> on you.'}],
  safe:[
   {id:'fenv',kind:'fenv',show:function(){return !!(W().fresh&&!W().owner)}},
@@ -399,7 +408,7 @@ function countV(st){var c=S.c&&S.c.id===st.id?S.c:(S.c={id:st.id,tryNo:1,res:nul
  if(!c.res&&st.bt){try{var pc=JSON.parse(localStorage.getItem('trmh_cnt')||'null');if(pc&&pc.k===cntKey()&&pc.id===st.id){c.res=pc.res;S.x.bart=pc.bart}}catch(e){}}
  if(c.res){var r=c.res,h='<h2>'+esc(st.t)+'</h2>';
   var hasS=!(r.first||r.should===null||r.should===undefined),ab=hasS?Math.abs(r.off||0):0;
-  if(!hasS)h+='<div class="res okc">Saved ✓</div>';
+  if(!hasS||!W().owner)h+='<div class="res okc">Saved ✓</div>'; /* owner 12/9: staff never see short/over/expected */
   else if(ab<=1)h+='<div class="res okc">Matches ✓</div>';
   else if(W().rec&&!W().owner)h+='<div class="res okc">Saved ✓</div>';
   else h+='<div class="res mid" style="text-align:left">'+(r.off<0?'Short ':'Over ')+m(ab)+'. That\'s OK, it\'s written down.</div><div class="card say"><ul style="margin:0;padding-left:20px"><li>It should have been <b>'+m(r.should)+'</b></li><li>You counted <b>'+m(r.counted)+'</b></li><li>The app uses <b>'+m(r.counted)+'</b> from now on</li><li>'+(r.prob&&!r.slip?'The owner will look at it.':'It\'s small. It\'s written down.')+' <b>You don\'t need to do anything else.</b></li></ul></div>';
@@ -633,8 +642,8 @@ function payState(r){var paid=Number(r.paid||0),left=Math.round((r.owed-paid)*10
  if(give<S.d.w.min){var sg=safeGive(r,left);if(sg>=S.d.w.min)return {done:0,give:sg,left:left,src:'BAG'};return {done:1,msg:(cap<S.d.w.min?'':'Not enough cash left in today\'s envelope. ')+m(left)+' goes on their paycheck.'}}
  return {done:0,give:give,left:left}}
 function cashIn(){var w=W();if(w.v4)return Math.max(0,Math.round(((w.envFree!==undefined?w.envFree:w.env)||0)*100)/100);return Math.max(0,Math.round(((w.bag||0)-(w.receipts||0))*100)/100)}
-function payV(){var L=payList(),bag=cashIn(),h='<h2>Pay people</h2><div class="row"><span class="k">'+(W().v4?'Cash you can hand out tonight':'Cash in the SAFE CASH bag')+'</span><span class="v">'+m(bag)+'</span></div>';
- if(W().onceDue>0)h+=((W().once||[]).length?onceV():'<div class="chip mid">'+md(W().onceDue)+' is held back for an approved payout (it comes first).</div>');
+function payV(){var L=payList(),bag=cashIn(),h='<h2>Pay people</h2>'+(W().owner?'<div class="row"><span class="k">'+(W().v4?'Cash you can hand out tonight':'Cash in the SAFE CASH bag')+'</span><span class="v">'+m(bag)+'</span></div>':'');
+ if(W().onceDue>0)h+=((W().once||[]).length?onceV():'<div class="chip mid">'+(W().owner?md(W().onceDue)+' is held back for an approved payout (it comes first).':'An approved payout comes first.')+'</div>');
  if(!L.length)return h+'<div class="res okc">Nobody is owed cash tonight ✓</div><button class="btn" onclick="next()">Next</button>';
  if(needOpen())return h+openGate();
  h+='<p class="say">Hand each person their cash, tap the green button, then they tap <b>I got it</b>. Anyone not here gets it on their paycheck.</p><p class="sm" style="text-align:right"><a href="#" onclick="load(true);return false">↻ Refresh</a></p>';var open=0;
@@ -664,7 +673,7 @@ function earlyCard(r){var w=W(),left=Math.round((r.owed-Number(r.paid||0))*100)/
 function sealV(carry){var w=W(),e=Math.max(0,carry?(S.x.carryAmt||0):(w.env||0)),d=new Date().toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'});
  if(carry&&e<0.01)return '<h2>Old envelope</h2><div class="res okc">Nothing to seal.</div><button class="btn" onclick="next()">Next</button>';
  if(e<0.01)return '<h2>Today\'s envelope</h2><div class="res okc">The envelope is empty. Nothing goes in the safe tonight.</div><button class="btn" onclick="next()">Next</button>';
- return '<h2>'+(carry?'Seal the old envelope':'Seal the envelope')+'</h2><ol class="say" style="padding-left:22px"><li style="margin-bottom:10px">The envelope should have <b>'+m(e)+'</b>.</li><li style="margin-bottom:10px">Seal it. Write on it: <b>'+esc(carry&&w.carry?w.carry.day:d)+'</b>, <b>'+m(e)+'</b>, and your name.</li><li>Drop it in the safe slot.</li></ol><button class="btn gbtn" onclick="doAct(\'seal\')">I dropped it in the safe</button>'}
+ return '<h2>'+(carry?'Seal the old envelope':'Seal the envelope')+'</h2><ol class="say" style="padding-left:22px">'+(w.owner?'<li style="margin-bottom:10px">The envelope should have <b>'+m(e)+'</b>.</li>':'')+'<li style="margin-bottom:10px">Seal it. Write on it: <b>'+esc(carry&&w.carry?w.carry.day:d)+'</b>, <b>'+m(e)+'</b>, and your name.</li><li>Drop it in the safe slot.</li></ol><button class="btn gbtn" onclick="doAct(\'seal\')">I dropped it in the safe</button>'}
 
 function envsV(){var L=W().sealed||[];if(!L.length)return '<h2>Sealed envelopes</h2><div class="res okc">Every envelope is counted ✓</div><button class="btn" onclick="next()">Next</button>';
  var e=L[0];return '<h2>Count the sealed envelopes</h2><p class="say">'+L.length+' envelope'+(L.length>1?'s':'')+' in the safe. Open this one and count it:</p><div class="card"><div class="row"><span class="pn">'+esc(e.label)+'</span><span class="v">'+m(e.amt)+' written</span></div><div class="sm">Sealed by '+esc(e.by)+'</div></div><label>How much cash is in it?</label><input id="amt" inputmode="decimal" placeholder="0.00" data-focus><button class="btn gbtn" onclick="openEnv(\''+e.id+'\')">Save</button><p class="sm">Then put the cash in the SAFE CASH bag and throw the envelope away.</p>'}
@@ -712,9 +721,9 @@ function payAhead(key,lim){var r=rows().filter(function(x){return x.key===key})[
  call('wPay',[S.t,key,v],function(){toast('Paid ahead ✓');draw()},{state:1})}
 
 /* ---------- PAY FOR A JOB (owner 12/9) ---------- */
-function jobsMine(){var w=W();if(w.owner)return '';return (w.jobs||[]).map(function(j){return '<div class="card"><b>💼 Pay for a job</b><div class="sm">'+(j.st==='ASK'?'Waiting for the owner: ':'Not approved: ')+esc(first(j.to))+' '+md(j.amt)+' · '+esc(j.why)+'</div></div>'}).join('')}
+function jobsMine(){var w=W();if(w.owner)return '';return (w.jobs||[]).map(function(j){return '<div class="card"><b>💼 Special duty</b><div class="sm">'+(j.st==='ASK'?'Waiting for the owner: ':'Not approved: ')+esc(first(j.to))+' '+md(j.amt)+' · '+esc(j.why)+'</div></div>'}).join('')}
 function jobV(){var w=W(),o=btNames().filter(function(n){return n!==S.me}),mx=w.jobMax||150;
- return '<button class="back" onclick="home()">‹ Back</button><h2>Pay for a job</h2><p class="say"><b>Job pay for employees only.</b> Extra cash for a special job (deep cleaning, floors…). The owner approves it first. Then Lisa or Chef pays it from the safe.</p>'+
+ return '<button class="back" onclick="home()">‹ Back</button><h2>Special duty</h2><p class="say"><b>For employees only.</b> Extra cash for a special job (deep cleaning, floors…). The owner approves it first. Then Lisa or Chef pays it from the safe.</p>'+
  '<div class="chip mid">Plumbers and outside repair people: don\'t use this. Pay by card or check with an invoice.</div>'+
  '<label>Who did the job?</label><select id="jto"><option value="">Pick their name</option>'+o.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select>'+
  '<label>What job?</label><input id="jjob" style="font-size:18px" placeholder="Deep cleaning the kitchen">'+
@@ -722,7 +731,7 @@ function jobV(){var w=W(),o=btNames().filter(function(n){return n!==S.me}),mx=w.
  '<label>How much? (up to $'+mx+')</label><input id="jamt" inputmode="decimal" placeholder="100">'+
  '<label>Note (optional)</label><input id="jnote" style="font-size:18px" placeholder="Sunday night">'+
  '<button class="btn gbtn" onclick="jobSend()">Send to the owner</button>'+stuck()}
-function jobSend(){var mx=W().jobMax||150,to=$('jto').value,jb=$('jjob').value.trim(),a=$('jamt').value,hr=$('jhrs').value.trim(),n=$('jnote').value.trim();if(!to){toast('Pick who did the job',true);return}if(to===S.me){toast('You can\'t ask job pay for yourself',true);return}if(!jb){toast('Write what the job is',true);return}
+function jobSend(){var mx=W().jobMax||150,to=$('jto').value,jb=$('jjob').value.trim(),a=$('jamt').value,hr=$('jhrs').value.trim(),n=$('jnote').value.trim();if(!to){toast('Pick who did the job',true);return}if(to===S.me){toast('You can\'t ask special duty pay for yourself',true);return}if(!jb){toast('Write what the job is',true);return}
  if(!(Number(hr)>0)){toast('About how many hours? Type a number.',true);return}if(!(Number(a)>=1)){toast('Type the amount',true);return}
  if(Number(a)>mx){toast('Over $'+mx+'. Ask Michael directly.',true);return}
  if(!confirm('Ask the owner for '+md(Number(a))+' for '+first(to)+'?'))return;
@@ -736,22 +745,24 @@ function startStore(back){S.f=null;var k=null;try{k=JSON.parse(localStorage.getI
 function saveStore(){if(S.x.st&&S.x.st.s>=3){var k=S.x.st;k.me=S.me;localStorage.setItem('trmh_store',JSON.stringify(k))}else localStorage.removeItem('trmh_store')}
 function storeV(){var st=S.x.st||(S.x.st={s:1}),h='<button class="back" onclick="home()">‹ Back</button>';
  if(st.s<=2&&needOpen())return h+'<h2>Store run</h2>'+openGate('Finish the morning checklist first. No cash leaves the safe until it\'s done.')+stuck();
- if(st.s<=2&&W().safeShut)return h+'<h2>Store run</h2><div class="res mid" style="text-align:left">🔒 '+esc(W().safeShut)+'</div>'+stuck();
- if(st.s===1)return h+'<div class="step">Step 1 of 3</div><h2>Store run</h2><label>What are you buying?</label><input id="what" style="font-size:18px" placeholder="Eggs and milk, Kroger" value="'+esc(st.what||'')+'" data-focus><label>About how much will it cost?</label><p class="sm" style="margin:2px 0 6px">You must guess before you go. Round up (about $35 → type 40). You fix it with the receipt when you get back.</p><input id="amt" inputmode="decimal" placeholder="40"><button class="btn" onclick="storeCheck()">Next</button>'+stuck();
- if(st.s===2){if(!st.from)return h+'<h2>Not enough cash in the safe</h2><div class="res bad">The SAFE CASH bag only has <b>'+md(st.avail||0)+'</b>. You asked for '+md(st.amt)+'.</div><p class="say">Don\'t take it from the drawer or today\'s envelope. The owner has been told.</p>'+((st.avail||0)>=1?'<button class="btn gbtn" onclick="S.x.st={s:1,what:\''+esc(st.what).replace(/\'/g,'')+'\'};draw()">Change the amount</button>':'')+'<button class="btn btn2" onclick="S.x.st=null;home()">OK, go home</button>';
+ if(st.s<=2&&W().safeShut)return h+'<h2>Store run</h2><div class="res mid" style="text-align:left">'+(W().safe&&!W().owner?'Count the safe first. Store run money comes from the safe.':'Lisa or Chef has to count the safe first.')+'</div>'+(W().safe&&!W().owner?'<button class="btn gbtn" onclick="startFlow(\'safe\')">Count the safe ▶</button>':'')+stuck();
+ if(st.s===1)return h+'<div class="step">Step 1 of 3</div><h2>Store run</h2><label>Who went?</label><select id="went">'+wentOpts(st.went)+'</select><label>What are you buying?</label><input id="what" style="font-size:18px" placeholder="Eggs and milk, Kroger" value="'+esc(st.what||'')+'" data-focus><label>About how much will it cost?</label><p class="sm" style="margin:2px 0 6px">You must guess before you go. Round up (about $35 → type 40). You fix it with the receipt when you get back.</p><input id="amt" inputmode="decimal" placeholder="40"><button class="btn" onclick="storeCheck()">Next</button>'+stuck();
+ if(st.s===2){if(!st.from)return h+'<h2>Not enough cash in the safe</h2><div class="res bad">'+(W().owner?'The SAFE CASH bag only has <b>'+md(st.avail||0)+'</b>. You asked for '+md(st.amt)+'.':'The safe doesn\'t have '+md(st.amt)+' in cash. Try a smaller amount.')+'</div><p class="say">Don\'t take it from the drawer or today\'s envelope. The owner has been told.</p>'+((st.avail||0)>=1?'<button class="btn gbtn" onclick="S.x.st={s:1,what:\''+esc(st.what).replace(/\'/g,'')+'\'};draw()">Change the amount</button>':'')+'<button class="btn btn2" onclick="S.x.st=null;home()">OK, go home</button>';
   if(false)return h+'<div class="step">Step 2 of 4</div><h2>Take the cash from the drawer</h2><p class="say">Take <b>'+m(st.amt)+'</b> from the drawer and tell the bartender.</p><div class="res mid">It must be back in the drawer by close tonight. If it can\'t be, don\'t take it: tap Back.</div><button class="btn gbtn" onclick="storeTake()">I took '+m(st.amt)+'</button>'+stuck();
-  var G=W().storeGivers||[];
-  if(!W().safe&&G.length)return h+'<div class="step">Step 2 of 3</div><h2>Get the cash from the safe</h2><p class="say">Ask <b>'+G.map(function(n){return esc(first(n))}).join('</b> or <b>')+'</b> to take <b>'+m(st.amt)+'</b> from the <b>SAFE CASH bag</b> and hand it to you. Keep the receipt. When you\'re back, tap <b>Back from the store</b>.</p>'+G.map(function(n,i){return '<button class="btn gbtn" onclick="storeTake('+i+')">'+esc(first(n))+' gave me '+m(st.amt)+'</button>'}).join('')+stuck();
-  return h+'<div class="step">Step 2 of 3</div><h2>Take the cash</h2><p class="say">Take <b>'+m(st.amt)+'</b> from the <b>SAFE CASH bag</b>. Keep the receipt. When you\'re back, open the app and tap <b>Back from the store</b>.</p><button class="btn gbtn" onclick="storeTake()">I took '+m(st.amt)+'</button>'+stuck()}
+  var G=[];
+  if(false)return h+'<div class="step">Step 2 of 3</div><h2>Get the cash from the safe</h2><p class="say">Ask <b>'+G.map(function(n){return esc(first(n))}).join('</b> or <b>')+'</b> to take <b>'+m(st.amt)+'</b> from the <b>SAFE CASH bag</b> and hand it to you. Keep the receipt. When you\'re back, tap <b>Back from the store</b>.</p>'+G.map(function(n,i){return '<button class="btn gbtn" onclick="storeTake('+i+')">'+esc(first(n))+' gave me '+m(st.amt)+'</button>'}).join('')+stuck();
+  var gw=st.went&&st.went!==S.me?esc(first(st.went)):'';return h+'<div class="step">Step 2 of 3</div><h2>Take the cash</h2><p class="say">Take <b>'+m(st.amt)+'</b> from the <b>SAFE CASH bag</b>.'+(gw?' Hand it to <b>'+gw+'</b>. '+gw+' brings back the receipt and the change. When '+gw+' is back, tap <b>Back from the store</b>.':' Keep the receipt. When you\'re back, open the app and tap <b>Back from the store</b>.')+'</p><button class="btn gbtn" onclick="storeTake()">I took '+m(st.amt)+'</button>'+stuck()}
  if(st.s===3)return h+'<div class="step">Step 3 of 4</div><h2>Go buy it</h2><p class="say">'+esc(st.what)+'. Keep the receipt. When you\'re back, tap below.</p><button class="btn" onclick="S.x.st.s=4;saveStore();draw()">I\'m back with the receipt</button>'+stuck();
  return h+'<div class="step">Step 3 of 3</div><h2>Save the receipt</h2><label>How much did you spend? (receipt total)</label><input id="amt" inputmode="decimal" value="" placeholder="'+st.amt+'" data-focus>'+
-  '<p class="say">You took '+m(st.amt)+'. '+(st.giver?'Give the change to <b>'+esc(first(st.giver))+'</b> (or Chef/Lisa) to put back in the safe.':'Put the change back in the SAFE CASH bag.')+'</p>'+
+  '<p class="say">You took '+m(st.amt)+(st.went&&st.went!==S.me?' for '+esc(first(st.went)):'')+'. Put the change back in the SAFE CASH bag.</p>'+
   '<button class="btn btn2" onclick="openME()">📸 Open MarginEdge</button>'+
   '<p class="sm">Take a photo of the receipt in MarginEdge, then put the paper receipt in the Receipts folder.</p>'+
   '<button class="btn gbtn" onclick="storeSave()">Photo taken + receipt in folder ✓ Save</button>'+stuck()}
-function storeTake(gi){var st=S.x.st,G=W().storeGivers||[],gv=gi===undefined?'':(G[gi]||'');if(gv)st.giver=gv;call('wDo',[S.t,'storeTake',{amt:st.amt,what:st.what,giver:gv}],function(r){if(r.none){st.from=null;draw();return}st.id=r.id;st.from=r.from;st.s=3;saveStore();toast('Go buy it ✓ Keep the receipt.');home()},{state:1})}
-function storeCheck(){var a=$('amt').value,w=$('what').value.trim();if(!w){toast('Write what you are buying',true);return}if(!a||!(Number(a)>0)){toast('Guess how much first. Round up. You can\'t go without a number.',true);$('amt').focus();return}
- call('wDo',[S.t,'storeCheck',{amt:a}],function(r){S.x.st={s:2,amt:Number(a),what:w,from:r.from,avail:r.avail};draw()})}
+function storeTake(){var st=S.x.st;call('wDo',[S.t,'storeTake',{amt:st.amt,what:st.what,went:st.went&&st.went!==S.me?st.went:''}],function(r){if(r.none){st.from=null;draw();return}st.id=r.id;st.from=r.from;st.s=3;saveStore();toast('Go buy it ✓ Keep the receipt.');home()},{state:1})}
+function wentOpts(cur){var o=[S.me],L=['Lisa Dandy','Jason Mottley','Sandra Getter','Rosie Williams'].concat(NAMES||[]);L.forEach(function(n){if(n&&o.indexOf(n)<0&&OWNERS.indexOf(n)<0)o.push(n)});cur=cur||S.me;
+ return o.map(function(n){return '<option value="'+esc(n)+'"'+(n===cur?' selected':'')+'>'+(n===S.me?'Me ('+esc(first(n))+')':esc(n))+'</option>'}).join('')}
+function storeCheck(){var a=$('amt').value,w=$('what').value.trim(),wt=($('went')&&$('went').value)||S.me;if(!w){toast('Write what you are buying',true);return}if(!a||!(Number(a)>0)){toast('Guess how much first. Round up. You can\'t go without a number.',true);$('amt').focus();return}
+ call('wDo',[S.t,'storeCheck',{amt:a}],function(r){S.x.st={s:2,amt:Number(a),what:w,went:wt,from:r.from,avail:r.avail};draw()})}
 function storeSave(){var st=S.x.st,a=$('amt').value;if(a===''){toast('Type the receipt total',true);return}
  call('wDo',[S.t,'storeDone',{id:st.id,amt:a,me:1,paper:1}],function(){toast('Saved ✓');S.x.st=null;localStorage.removeItem('trmh_store');home()},{state:1})}
 
@@ -838,7 +849,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612090641',lastChk=0;
+var APPV='202612090724',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -854,7 +865,7 @@ var APPV='202612090641',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612090641'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612090724'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
  if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v)&&!S.va)load(false,true,function(){if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v))draw()})}
 var hidAt=0;document.addEventListener('visibilitychange',function(){if(document.hidden){hidAt=Date.now();return}S.x.away=hidAt&&Date.now()-hidAt>180000?1:0;if(S.x.away&&S.x.newV&&!S.f){location.reload();return}lastChk=0;autoFresh()}); // owner 12/4: new version only after 3+ min away, never mid-use
 window.addEventListener('focus',function(){autoFresh()});
