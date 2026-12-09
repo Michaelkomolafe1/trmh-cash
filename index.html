@@ -136,7 +136,7 @@ function draw(){
  $('who').textContent=first(S.me);hb.style.display='';
  if(S.va){hb.textContent='Exit view';hb.onclick=exitVa}else if(S.f){hb.textContent='Exit';hb.onclick=function(){if(confirm('Leave this checklist? You can come back to it.'))home()}}else{hb.textContent='Sign out';hb.onclick=function(){if(confirm('Sign out?'))out()}}
  if(!S.d||!S.d.w){if(S.loadErr){a.innerHTML=retryV();return}a.innerHTML='<p class="muted">Loading…</p>';if(!S.loading){S.loading=1;load(false,false,function(){S.loading=0;draw()})}return}
- var V={home:homeV,flow:flowV,collect:collectV,one:oneV,oldersafe:olderSafeV,store:storeV,owner:ownerV,fixp:fixpV,payone:payoneV,job:jobV,askpick:askPickV};
+ var V={home:homeV,flow:flowV,collect:collectV,one:oneV,oldersafe:olderSafeV,store:storeV,owner:ownerV,fixp:fixpV,payone:payoneV,job:jobV,askpick:askPickV,bill:billV,safeout:safeOutV};
  var gq=(S.x.gotQ||[]).filter(function(q){return !q.done})[0];
  a.innerHTML=vaBar()+freshBar()+(gq&&!S.va?gotFull(gq):(V[S.v]||homeV)());a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade');
  var f=a.querySelector('[data-focus]');if(f)setTimeout(function(){f.focus()},60);
@@ -281,7 +281,7 @@ function homeV(){
  h+='<p class="sm" style="text-align:center;margin-top:16px"><a href="#" onclick="load(true);return false">↻ Refresh</a></p>';
  return h}
 /* owner 12/9 bare-bones managers: only the jobs that apply right now, one plain line each. No totals, balances, notices, problems, forecast or logs. */
-function mgrHome(){var w=W(),h=onceV()+jobsMine()+jointCard()+glanceV(),L=[],so=storeOpen(),wt=outList();
+function mgrHome(){var w=W(),h=onceV()+jobsMine()+billCards()+jointCard()+glanceV(),L=[],so=storeOpen(),wt=outList();
  if(w.closed)h+='<div class="res okc">All done for today ✓</div>';
  if(w.holderOut&&w.holderOut.name!==S.me)L.push(bigB("startFlow('take')",'🔁','Take over the envelope',first(w.holderOut.name)+' clocked out with today\'s envelope.',0,'sug'));
  if(!w.started)L.push(bigB("startFlow('first')",'🌅','Morning checklist','Start the day.',0,'sug'));
@@ -290,7 +290,9 @@ function mgrHome(){var w=W(),h=onceV()+jobsMine()+jointCard()+glanceV(),L=[],so=
  if(!w.closed&&wt.length)L.push(bigB("S.x.focus=null;go('collect')",'🧾','Check out servers','Waiting: '+esc(wt.map(function(r){return first(r.name)}).join(', ')),wt.length));
  if(so)L.push(bigB('startStore(1)','🛒','Store run','Back from the store? Save the receipt.',0));
  else if(w.safe)L.push(bigB('startStore()','🛒','Store run','Buying something for the restaurant. Money from the safe.',0)); /* owner 12/9b: Lisa/Chef only */
- L.push(bigB("go('job')",'💼','Special duty','Someone did an extra job. The owner approves it.',0));
+ if(w.safe)L.push(bigB("go('job')",'💼','Special duty','Someone did an extra job. The owner approves it.',0)); /* owner 12/9c: Store run, Special duty, Pay a bill = Lisa/Chef only */
+ if(w.safeP)L.push(bigB("S.x.bl={s:1};go('bill')",'🧾','Pay a bill','Paying a person or company. Money from the safe.',0));
+ if(w.safeOut)L.push(bigB("S.x.so=null;go('safeout')",'🏦','Cash taken out of the safe','Bank deposit, owner pickup or other.',0)); /* owner 12/9c: Lisa, Chef, Sandra (+ owners) */
  if(w.started&&!w.closed)L.push(bigB("startFlow('close')",'🌙','Close for the night','Closing checklist ('+esc(w.closeLabel)+' close).',0,w.hourNow>=w.closeH-1?'sug':''));
  h+=L.join('');
  h+='<p class="sm" style="text-align:center;margin-top:16px"><a href="#" onclick="startFlow(\'bar\');return false">New bartender</a> · <a href="#" onclick="startFlow(\'take\');return false">Take over the envelope</a> · <a href="#" onclick="load(true);return false">↻ Refresh</a></p>';
@@ -417,18 +419,20 @@ function countV(st){var c=S.c&&S.c.id===st.id?S.c:(S.c={id:st.id,tryNo:1,res:nul
  var h='<h2>'+esc(st.t)+'</h2>';
  if(st.bt){var bn=btNames();h+='<label>'+(st.btNew?'Who is the NEW bartender?':'Who is the bartender?')+'</label><select id="bt" onchange="S.x.bart=this.value"><option value="">Pick the bartender</option><option value="__none"'+(S.x.bart==='__none'?' selected':'')+'>No bartender today (I count alone)</option>'+bn.map(function(n){return '<option'+(n===S.x.bart?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select>'}
  if(c.tryNo===2)h+='<div class="res mid" style="text-align:left">That doesn\'t match yet. Count one more time:<ul style="margin:6px 0 0;padding-left:20px"><li>Take it all out</li><li>Make piles of $20</li><li>Count it and type the total</li></ul><div class="sm" style="margin-top:6px">If it\'s still off, that\'s OK. The app writes it down and you keep going.</div></div>';
- h+='<div class="say">'+sayOf(st)+'</div>'+billsHTML(st.rec)+'<div class="stick"><div class="tot" id="tot">You counted $0.00</div><button class="btn" onclick="saveCount()">Save count</button></div>';
+ h+='<div class="say">'+sayOf(st)+'</div>'+billsHTML(st.rec)+(freshTwice(st)?'<div class="card"><label>Fresh start: type the total again</label><p class="sm" style="margin:2px 0 6px">Look at the money, not the line above. Both totals must match before it saves.</p><input id="again" inputmode="decimal" placeholder="0.00"></div>':'')+'<div class="stick"><div class="tot" id="tot">You counted $0.00</div><button class="btn" onclick="saveCount()">Save count</button></div>';
  return h}
 function btNames(){var o=[],w=W(),on=(w.onNow||[]),a=(w.bartenders||[]).concat(on,w.team||[],NAMES||[]);a.forEach(function(n){if(n&&o.indexOf(n)<0&&OWNERS.indexOf(n)<0)o.push(n)});return o}
 function agree(y){var c=S.c;call('wDo',[S.t,'ok',{id:c.res.id,yes:y}],function(){c.agreed=1;localStorage.removeItem('trmh_cnt');toast(y?'Thanks ✓':'Saved and reported.',!y);draw()})}
+function freshTwice(st){return st.box==='BAG'&&(st.id==='fbag'||!!W().fresh)&&!W().owner}
 function saveCount(){var st=curStep(),t=sumB(),c=S.c;
+ if(freshTwice(st)){var a2=$('again')?$('again').value.replace(/[^0-9.]/g,''):'';if(a2===''){toast('Type the total a second time',true);return}if(Math.abs(Number(a2)-t)>0.004){toast('The two totals don\'t match ('+m(t)+' and '+m(Number(a2))+'). Count again.',true);return}S.x.fagain=Number(a2)}
  if(st.bt){var bv=$('bt')&&$('bt').value;if(!bv){toast('Pick the bartender first',true);return}S.x.bart=bv}
  if(!(t>0)&&!confirm('You counted $0. Is it empty?'))return;
  if(S.f.mode==='close'&&st.id==='bag'&&W().tomorrowHas&&!S.x.tomDone){call('wDo',[S.t,'tomorrowToBag',{}],function(){S.x.tomDone=1;saveCount2(st,t,c)},{state:1});return}
  saveCount2(st,t,c)}
 function saveCount2(st,t,c){if(st.id==='carry'){S.x.carryAmt=t;S.x.carrySeal=1}
  var other=S.x.outgoing||'';
- call('wCount',[S.t,st.box,t,c.tryNo,S.f.mode==='take'?'takeover':(S.f.mode==='first'?'first day':S.f.mode),S.f.mode==='take'?other:(st.bt&&S.x.bart!=='__none'?S.x.bart:'')],function(r){
+ call('wCount',[S.t,st.box,t,c.tryNo,S.f.mode==='take'?'takeover':(S.f.mode==='first'?'first day':S.f.mode),S.f.mode==='take'?other:(st.bt&&S.x.bart!=='__none'?S.x.bart:''),freshTwice(st)?S.x.fagain:''],function(r){
   if(r.again){c.tryNo=2;window.scrollTo(0,0);draw();return}
   if(r.fresh)S.x.didFresh=1;
   if(!r.prob&&(!st.bt||S.x.bart==='__none')){toast(r.fresh?'Fresh start saved ✓ The safe starts at '+m(r.counted)+'.':(r.small||r.first||r.should===null||r.should===undefined?'Saved ✓':'Matches ✓'));next();return}
@@ -739,6 +743,57 @@ function jobSend(){var mx=W().jobMax||150,to=$('jto').value,jb=$('jjob').value.t
 function jobsOwner(){var J=W().jobs||[];if(!J.length)return '';return '<div class="card" style="border:2px solid var(--o)"><b>💼 Pay for a job: '+J.length+' waiting for you</b>'+J.map(function(j){return '<div style="padding:10px 0;border-top:1px solid #eee"><div class="say" style="margin:0">'+esc(first(j.by))+' asks <b>'+md(j.amt)+'</b> cash for <b>'+esc(j.to)+'</b></div><div class="sm">'+esc(j.why)+' · '+esc(j.at)+'</div><div class="half"><button class="btn gbtn" onclick="jobDecide(\''+j.id+'\',1)">Approve ✓</button><button class="btn btn2" onclick="jobDecide(\''+j.id+'\',0)">Decline</button></div></div>'}).join('')+'<div class="sm">Approve = Lisa or Chef pays it from the safe and the person taps I got it. It shows on the pay sheet as a bonus (not taken off pay).</div></div>'}
 function jobDecide(id,y){var j=(W().jobs||[]).filter(function(x){return x.id===id})[0];if(!j||!confirm((y?'Approve ':'Decline ')+md(j.amt)+' for '+first(j.to)+'?'))return;call('wDo',[S.t,'jobOk',{id:id,yes:y?1:0}],function(){toast(y?'Approved ✓':'Declined');draw()},{state:1})}
 
+
+/* ---------- owner 12/9c: PAY A BILL (Lisa/Chef, from the safe) + CASH TAKEN OUT OF THE SAFE ---------- */
+function rk(p){return (p+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)).replace(/[^0-9a-z]/g,'').slice(0,12)}
+function billCards(){var w=W();if(w.owner||!w.safeP)return '';var h='';
+ (w.billsME||[]).forEach(function(x){h+='<div class="card" style="border:2px solid var(--o)"><b>🧾 Bill paid: waiting for MarginEdge</b><div class="say" style="margin:6px 0">'+esc(x.to)+' '+md(x.amt)+' · '+esc(x.why)+'</div><button class="btn gbtn" onclick="billGo(\''+x.id+'\')">Finish: MarginEdge ▶</button></div>'});
+ (w.billsMine||[]).forEach(function(x){
+  if(x.st==='OK')h+='<div class="card" style="border:2px solid var(--g,#2E7D32)"><b>🧾 Bill approved ✓</b><div class="say" style="margin:6px 0">Pay <b>'+esc(x.to)+'</b> <b>'+md(x.amt)+'</b> from the safe. For: '+esc(x.why)+'.</div><button class="btn gbtn" onclick="billGo(\''+x.id+'\')">Pay it ▶</button></div>';
+  else h+='<div class="card"><b>🧾 Bill</b><div class="sm">'+(x.st==='ASK'?'Waiting for the owner: ':'Not approved: ')+esc(x.to)+' '+md(x.amt)+' · '+esc(x.why)+'</div></div>'});
+ return h}
+function billGo(id){var w=W(),x=(w.billsME||[]).filter(function(b){return b.id===id})[0];if(x)S.x.bl={s:3,id:x.id,to:x.to,amt:x.amt};else{x=(w.billsMine||[]).filter(function(b){return b.id===id})[0];if(!x)return;S.x.bl={s:2,ask:x.id,to:x.to,amt:x.amt,k:rk('b')}}go('bill')}
+function billV(){var w=W(),bl=S.x.bl||(S.x.bl={s:1}),mx=w.billMax||500,h='<button class="back" onclick="home()">‹ Back</button>';
+ if(bl.s<=2&&needOpen())return h+'<h2>Pay a bill</h2>'+openGate('Finish the morning checklist first. No cash leaves the safe until it\'s done.')+stuck();
+ if(bl.s<=2&&w.safeShut)return h+'<h2>Pay a bill</h2><div class="res mid" style="text-align:left">Count the safe first. Bill money comes from the safe.</div><button class="btn gbtn" onclick="startFlow(\'safe\')">Count the safe ▶</button>'+stuck();
+ if(bl.s===1){var R=w.billTo||[];
+  return h+'<div class="step">Step 1 of 3</div><h2>Pay a bill</h2><p class="say">Paying a person or company with cash from the safe (not staff pay: that is Special duty).</p>'+
+  '<label>Who are you paying?</label><input id="bto" style="font-size:18px" list="btol" placeholder="ABC Plumbing" value="'+esc(bl.to||'')+'" data-focus><datalist id="btol">'+R.map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist>'+
+  (R.length?'<div style="margin:6px 0">'+R.map(function(n){return '<button class="hb" style="margin:0 6px 6px 0;color:var(--b);border-color:var(--b)" onclick="$(\'bto\').value=this.textContent">'+esc(n)+'</button>'}).join('')+'</div>':'')+
+  '<label>What is it for?</label><input id="bwhat" style="font-size:18px" placeholder="Fixed the sink" value="'+esc(bl.what||'')+'">'+
+  '<label>How much?</label><p class="sm" style="margin:2px 0 6px">Over $'+mx+': the owner approves it first.</p><input id="bamt" inputmode="decimal" placeholder="120">'+
+  '<button class="btn" onclick="billNext()">Next</button>'+stuck()}
+ if(bl.s===2)return h+'<div class="step">Step 2 of 3</div><h2>Pay the bill</h2><p class="say">Take <b>'+m(bl.amt)+'</b> from the <b>SAFE CASH bag</b> and pay <b>'+esc(bl.to)+'</b>. Get the bill or a receipt.</p><button class="btn gbtn" onclick="billPay()">I paid '+esc(bl.to)+' '+m(bl.amt)+'</button>'+stuck();
+ return h+'<div class="step">Step 3 of 3</div><h2>Save the bill</h2><p class="say">You paid '+esc(bl.to||'')+' '+m(bl.amt||0)+'.</p>'+
+  '<button class="btn btn2" onclick="openME()">📸 Open MarginEdge</button>'+
+  '<p class="sm">Take a photo of the bill or receipt in MarginEdge, then put the paper in the Receipts folder.</p>'+
+  '<button class="btn gbtn" onclick="billDone()">Photo taken + paper in folder ✓ Save</button>'+stuck()}
+function billNext(){var w=W(),mx=w.billMax||500,to=$('bto').value.trim(),wh=$('bwhat').value.trim(),a=$('bamt').value;
+ if(!to){toast('Who are you paying? Type the name.',true);return}if(!wh){toast('What is the bill for?',true);return}if(!(Number(a)>=1)){toast('Type the amount',true);return}
+ if(Number(a)>mx){if(!confirm('Over $'+mx+': the owner approves it first. Send '+md(Number(a))+' for '+to+' to the owner?'))return;
+  call('wDo',[S.t,'billAsk',{to:to,what:wh,amt:a,k:rk('q')}],function(){toast('Sent ✓ The owner will approve or decline it.');S.x.bl=null;home()},{state:1});return}
+ S.x.bl={s:2,to:to,what:wh,amt:Number(a),k:rk('b')};draw()}
+function billPay(){var bl=S.x.bl;call('wDo',[S.t,'billPay',bl.ask?{ask:bl.ask,k:bl.k}:{to:bl.to,what:bl.what,amt:bl.amt,k:bl.k}],function(r){bl.id=r.id;bl.s=3;toast('Saved ✓ Now the bill goes in MarginEdge.');draw()},{state:1})}
+function billDone(){var bl=S.x.bl;call('wDo',[S.t,'billDone',{id:bl.id}],function(){toast('Saved ✓');S.x.bl=null;home()},{state:1})}
+function billsOwner(){var w=W(),A=w.billAsks||[],M=w.billsME||[],h='';
+ if(A.length)h+='<div class="card" style="border:2px solid var(--o)"><b>🧾 Bills over $'+(w.billMax||500)+': '+A.length+' waiting for you</b>'+A.map(function(x){return '<div style="padding:10px 0;border-top:1px solid #eee"><div class="say" style="margin:0">'+esc(first(x.by))+' asks to pay <b>'+esc(x.to)+'</b> <b>'+md(x.amt)+'</b> from the safe</div><div class="sm">'+esc(x.why)+' · '+esc(x.at)+'</div><div class="half"><button class="btn gbtn" onclick="billDecide(\''+x.id+'\',1)">Approve ✓</button><button class="btn btn2" onclick="billDecide(\''+x.id+'\',0)">Decline</button></div></div>'}).join('')+'</div>';
+ if(M.length)h+='<div class="card"><b>🧾 Bills paid, waiting for MarginEdge ('+M.length+')</b>'+M.map(function(x){return '<div class="row"><span class="sm">'+esc(first(x.by))+' paid '+esc(x.to)+' · '+esc(x.why)+' · '+esc(x.at)+'</span><span class="v">'+m(x.amt)+'</span></div>'}).join('')+'</div>';
+ return h}
+function billDecide(id,y){var x=(W().billAsks||[]).filter(function(b){return b.id===id})[0];if(!x||!confirm((y?'Approve ':'Decline ')+md(x.amt)+' to '+x.to+'?'))return;call('wDo',[S.t,'billOk',{id:id,yes:y?1:0}],function(){toast(y?'Approved ✓':'Declined');draw()},{state:1})}
+function redoFresh(){var fr=W().freshRow;if(!fr)return;var n=prompt('Redo the fresh start? '+first(fr.by)+'\'s '+m(fr.amt)+' count is voided (kept in the log). The next safe count by Lisa or Chef becomes the fresh start, and no safe money moves until then. Why? (optional)');if(n===null)return;
+ call('wDo',[S.t,'redoFresh',{note:n}],function(){toast('Done ✓ The next Lisa/Chef safe count is the fresh start.');draw()},{state:1})}
+function safeOutV(){var w=W(),so=S.x.so||(S.x.so={k:rk('o')}),P=w.soWho||[S.me];
+ return '<button class="back" onclick="home()">‹ Back</button><h2>Cash taken out of the safe</h2><p class="say">Write down every time cash leaves the safe for the bank or the owner. Then the safe\'s numbers stay right.</p>'+
+ '<label>What was it?</label><select id="sok"><option value="deposit">Bank deposit</option><option value="pickup">Owner pickup</option><option value="other">Other</option></select>'+
+ '<label>Who took it?</label><select id="sowho">'+P.map(function(n){return '<option value="'+esc(n)+'">'+(n===S.me?'Me ('+esc(first(n))+')':esc(n))+'</option>'}).join('')+'</select>'+
+ '<label>How much?</label><input id="soamt" inputmode="decimal" placeholder="500">'+
+ '<label>Note</label><input id="sonote" style="font-size:18px" placeholder="Deposit slip #, bank, why">'+
+ '<button class="btn gbtn" onclick="safeOutSave()">Save</button>'+stuck()}
+function safeOutSave(){var so=S.x.so,k=$('sok').value,who=$('sowho').value,a=$('soamt').value,n=$('sonote').value.trim();
+ if(!(Number(a)>=1)){toast('Type the amount',true);return}if(k==='other'&&!n){toast('Write what it was for',true);return}
+ if(!confirm(md(Number(a))+' taken out of the safe by '+first(who)+'?'))return;
+ call('wDo',[S.t,'safeOut',{kind:k,amt:a,note:n,who:who,k:so.k}],function(){toast('Saved ✓ The owners are told.');S.x.so=null;home()},{state:1})}
+
 /* ---------- STORE RUN ---------- */
 function storeOpen(){try{var k=JSON.parse(localStorage.getItem('trmh_store')||'null');return k&&k.me===S.me&&k.s>=3?k:null}catch(e){return null}}
 function startStore(back){S.f=null;var k=null;try{k=JSON.parse(localStorage.getItem('trmh_store')||'null')}catch(e){}S.x.st=k&&k.me===S.me?k:{s:1};if(back&&S.x.st.s===3)S.x.st.s=4;go('store')}
@@ -758,11 +813,11 @@ function storeV(){var st=S.x.st||(S.x.st={s:1}),h='<button class="back" onclick=
   '<button class="btn btn2" onclick="openME()">📸 Open MarginEdge</button>'+
   '<p class="sm">Take a photo of the receipt in MarginEdge, then put the paper receipt in the Receipts folder.</p>'+
   '<button class="btn gbtn" onclick="storeSave()">Photo taken + receipt in folder ✓ Save</button>'+stuck()}
-function storeTake(){var st=S.x.st;call('wDo',[S.t,'storeTake',{amt:st.amt,what:st.what,went:st.went&&st.went!==S.me?st.went:''}],function(r){if(r.none){st.from=null;draw();return}st.id=r.id;st.from=r.from;st.s=3;saveStore();toast('Go buy it ✓ Keep the receipt.');home()},{state:1})}
+function storeTake(){var st=S.x.st;call('wDo',[S.t,'storeTake',{amt:st.amt,what:st.what,went:st.went&&st.went!==S.me?st.went:'',k:st.k||''}],function(r){if(r.none){st.from=null;draw();return}st.id=r.id;st.from=r.from;st.s=3;saveStore();toast('Go buy it ✓ Keep the receipt.');home()},{state:1})}
 function wentOpts(cur){var o=[S.me],L=['Lisa Dandy','Jason Mottley','Sandra Getter','Rosie Williams'].concat(NAMES||[]);L.forEach(function(n){if(n&&o.indexOf(n)<0&&OWNERS.indexOf(n)<0)o.push(n)});cur=cur||S.me;
  return o.map(function(n){return '<option value="'+esc(n)+'"'+(n===cur?' selected':'')+'>'+(n===S.me?'Me ('+esc(first(n))+')':esc(n))+'</option>'}).join('')}
 function storeCheck(){var a=$('amt').value,w=$('what').value.trim(),wt=($('went')&&$('went').value)||S.me;if(!w){toast('Write what you are buying',true);return}if(!a||!(Number(a)>0)){toast('Guess how much first. Round up. You can\'t go without a number.',true);$('amt').focus();return}
- call('wDo',[S.t,'storeCheck',{amt:a}],function(r){S.x.st={s:2,amt:Number(a),what:w,went:wt,from:r.from,avail:r.avail};draw()})}
+ call('wDo',[S.t,'storeCheck',{amt:a}],function(r){S.x.st={s:2,amt:Number(a),what:w,went:wt,from:r.from,avail:r.avail,k:rk('s')};draw()})}
 function storeSave(){var st=S.x.st,a=$('amt').value;if(a===''){toast('Type the receipt total',true);return}
  call('wDo',[S.t,'storeDone',{id:st.id,amt:a,me:1,paper:1}],function(){toast('Saved ✓');S.x.st=null;localStorage.removeItem('trmh_store');home()},{state:1})}
 
@@ -783,10 +838,10 @@ function fcCard(){var F=W().fc;if(!F||!(F.rows||[]).length)return '';var T=[0,0,
   '<div class="row sm" style="font-weight:700"><span style="flex:2">Name</span><span style="flex:1;text-align:right">Tips</span><span style="flex:1;text-align:right">Cash kept/paid</span><span style="flex:1;text-align:right">Tips on paycheck</span><span style="flex:1;text-align:right">Paycheck</span></div>';
  F.rows.forEach(function(r){T[0]+=r[1];T[1]+=r[2];T[2]+=r[3];T[3]+=r[4]||0;h+='<div class="row sm" style="border-top:1px solid #0001"><span style="flex:2">'+esc(r[0])+'</span><span style="flex:1;text-align:right">'+md(r[1])+'</span><span style="flex:1;text-align:right">'+md(r[2])+'</span><span style="flex:1;text-align:right">'+(r[3]<0?'−'+md(-r[3]):md(r[3]))+'</span><span style="flex:1;text-align:right">'+md(r[4]||0)+'</span></div>'});
  return h+'<div class="row sm" style="border-top:2px solid #0002;font-weight:700"><span style="flex:2">Total</span><span style="flex:1;text-align:right">'+md(Math.round(T[0]*100)/100)+'</span><span style="flex:1;text-align:right">'+md(Math.round(T[1]*100)/100)+'</span><span style="flex:1;text-align:right">'+md(Math.round(T[2]*100)/100)+'</span><span style="flex:1;text-align:right">'+md(Math.round(T[3]*100)/100)+'</span></div><div class="sm" style="margin-top:6px">Tips on paycheck = tips − cash kept/paid − $5 fee. Paycheck includes wages.</div></div>'}
-function ownerV(){var w=W(),b=w.bal||{},h=jobsOwner()+noticesV()+vaCard();
+function ownerV(){var w=W(),b=w.bal||{},h=jobsOwner()+billsOwner()+noticesV()+vaCard();
  h+='<div class="card"><div class="row"><b>Today at a glance</b><a href="#" class="sm" onclick="load(true);return false">↻ Refresh</a></div>';
  h+='<div class="row"><span>Morning checklist</span>'+(w.opened?'<span class="chip okc">✓ '+esc(first(w.opened.by))+' '+esc(w.opened.at)+'</span>':'<span class="chip '+(w.hourNow>=w.openH+1?'bad':'mid')+'">Not done yet</span>')+'</div>';
- if(w.fresh||w.freshRow)h+='<div class="row"><span>Fresh start 12/10</span>'+(w.freshRow?'<span class="chip okc">✓ '+esc(first(w.freshRow.by))+' '+m(w.freshRow.amt)+'</span>':'<span class="chip mid">Not counted yet</span>')+'</div>';
+ if(w.fresh||w.freshRow)h+='<div class="row"><span>Fresh start 12/10</span>'+(w.freshRow?'<span class="chip okc">✓ '+esc(first(w.freshRow.by))+' '+m(w.freshRow.amt)+'</span> <a href="#" class="sm" onclick="redoFresh();return false">Redo fresh start</a>':'<span class="chip mid">Not counted yet</span>')+'</div>';
  if(w.joint0&&w.nw)h+='<div class="row"><span>Weekly safe count (Lisa + Chef)</span>'+(w.joint0.done?'<span class="chip okc">✓ This week</span>':'<span class="chip '+(w.joint0.due?'mid':'')+'">Not yet</span>')+'</div>';
  h+='<div class="row"><span>Safe count (Lisa/Chef)</span>'+(w.safeCounted?'<span class="chip okc">✓ Done today</span>':'<span class="chip mid">Not yet today</span>')+'</div>';
  h+='<div class="row"><span>Closing checklist ('+esc(w.closeLabel)+')</span>'+(w.closed?'<span class="chip okc">✓ '+esc(first(w.closed.by))+' '+esc(w.closed.at)+'</span>':(w.flow&&w.flow.close&&w.flow.close.step?'<span class="chip mid">'+esc(first(w.flow.close.by))+' is closing</span>':'<span class="chip '+(w.hourNow>=w.closeH+1.5?'bad':'mid')+'">Not yet</span>'))+'</div></div>';
@@ -802,7 +857,7 @@ function ownerV(){var w=W(),b=w.bal||{},h=jobsOwner()+noticesV()+vaCard();
  h+=fcCard();
  var G=w.log||[];if(G.length){h+='<div class="card"><b>Today\'s log</b>';G.forEach(function(e){h+='<div style="padding:6px 0;border-bottom:1px solid #f0ebe4"><div class="row"><span>'+esc(gLine(e))+'</span><span class="sm">'+esc(e.at.split(' ').slice(1).join(' '))+'</span></div>'+(e.what==='COUNT'&&e.should!==null?'<div class="sm">counted '+m(e.amt)+' · should be '+m(e.should)+' · off '+m(e.off)+'</div>':'')+'</div>'});h+='</div>'}
  if(w.lastSummary)h+='<div class="card"><b>Last night\'s summary</b><div class="math">'+esc(w.lastSummary).replace(/\n/g,'<br>')+'</div></div>';
- h+='<p class="muted">If you\'re at the store:</p>'+bigB('go(\'collect\')','💵','Collect cash from a server','',needCollect(false).length)+bigB('startStore()','🛒','Store run','',0)+bigB('S.x.mgr=1;draw()','📋','Do a manager checklist','Start the day / Take over / Close',0);
+ h+='<p class="muted">If you\'re at the store:</p>'+bigB('go(\'collect\')','💵','Collect cash from a server','',needCollect(false).length)+bigB('startStore()','🛒','Store run','',0)+bigB("S.x.so=null;go('safeout')",'🏦','Cash taken out of the safe','Bank deposit, owner pickup or other',0)+bigB('S.x.mgr=1;draw()','📋','Do a manager checklist','Start the day / Take over / Close',0);
  if(!standalone())h+='<button class="btn gbtn" onclick="inst()">📲 Put this app on my home screen</button>';
  return h}
 var WHERE={'close / collect':'closing: collecting','close / bag':'closing: counting the bag','close / pay':'closing: paying people','close / put':'closing: putting away','open / drawer':'morning: drawer count','open / ybag':'morning: SAFE CASH bag count','collect':'collecting cash','store':'store run','home':'home screen'};
@@ -839,6 +894,11 @@ function gLine(e){var by=first(e.by);
  if(e.what==='OPENER')return by+' said '+first(e.other)+' is '+(e.note==='close'?'closing':'opening');
  if(e.what==='JOINT')return by+' confirmed the weekly safe count';
  if(e.what==='SKIPCLOSE')return 'Close of '+e.note+' never finished ('+first(e.other)+')';
+ if(e.what==='BILL')return by+' paid a bill: '+e.other+' '+m(e.amt)+' ('+String(e.note).replace(' (MarginEdge not done yet)',', waiting for MarginEdge').replace(/ · ask [0-9a-z]+/,'')+')';
+ if(e.what==='BILLASK')return by+' asked to pay '+e.other+' '+m(e.amt)+' ('+e.note+')';
+ if(e.what==='BILLOK'||e.what==='BILLNO')return by+(e.what==='BILLOK'?' approved':' declined')+' the '+m(e.amt)+' bill to '+e.other;
+ if(e.what==='SAFEOUT')return m(e.amt)+' taken out of the safe: '+e.note+' (taken by '+first(e.other)+')';
+ if(e.what==='REDOFRESH')return by+' redid the fresh start ('+m(e.amt)+' voided)';
  return by+' '+e.what.toLowerCase()+' '+(e.other?first(e.other):'')+' '+(e.note||'')}
 function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.pid})[0];if(!p)return '<button class="back" onclick="S.v=\'home\';draw()">‹ Back</button><p>Already fixed.</p>';
  return '<button class="back" onclick="S.v=\'home\';draw()">‹ Back</button><h2>Fix this</h2><div class="card"><b>'+esc(pLine(p))+'</b><div class="sm">'+esc(p.at)+'</div>'+(p.should!==null?'<div class="math">Counted '+m(p.amt)+'<br>Should be '+m(p.should)+'<br>Off '+m(p.off)+'</div>':'')+'</div>'+
@@ -849,7 +909,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612090724',lastChk=0;
+var APPV='202612091454',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -865,7 +925,7 @@ var APPV='202612090724',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612090724'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612091454'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
  if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v)&&!S.va)load(false,true,function(){if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v))draw()})}
 var hidAt=0;document.addEventListener('visibilitychange',function(){if(document.hidden){hidAt=Date.now();return}S.x.away=hidAt&&Date.now()-hidAt>180000?1:0;if(S.x.away&&S.x.newV&&!S.f){location.reload();return}lastChk=0;autoFresh()}); // owner 12/4: new version only after 3+ min away, never mid-use
 window.addEventListener('focus',function(){autoFresh()});
