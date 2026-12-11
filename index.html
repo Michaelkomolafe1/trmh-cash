@@ -284,7 +284,7 @@ function homeV(){
  h+='<p class="sm" style="text-align:center;margin-top:16px"><a href="#" onclick="load(true);return false">↻ Refresh</a></p>';
  return h}
 /* owner 12/9 bare-bones managers: only the jobs that apply right now, one plain line each. No totals, balances, notices, problems, forecast or logs. */
-function mgrHome(){var w=W(),h=onceV()+jobsMine()+billCards()+jointCard()+glanceV(),L=[],so=storeOpen(),wt=outList();
+function mgrHome(){var w=W(),h=onceV()+meMineV()+jobsMine()+billCards()+jointCard()+glanceV(),L=[],so=storeOpen(),wt=outList();
  if(w.closed)h+='<div class="res okc">All done for today ✓</div>';
  if(w.holderOut&&w.holderOut.name!==S.me)L.push(bigB("startFlow('take')",'🔁','Take over the envelope',first(w.holderOut.name)+' clocked out with today\'s envelope.',0,'sug'));
  if(!w.started)L.push(bigB("startFlow('first')",'🌅','Morning checklist','Start the day.',0,'sug'));
@@ -793,9 +793,22 @@ function billPay(){var bl=S.x.bl;call('wDo',[S.t,'billPay',bl.ask?{ask:bl.ask,k:
 function billDone(){var bl=S.x.bl;call('wDo',[S.t,'billDone',{id:bl.id}],function(){toast('Saved ✓');S.x.bl=null;home()},{state:1})}
 function billsOwner(){var w=W(),A=w.billAsks||[],M=w.billsME||[],h='';
  if(A.length)h+='<div class="card" style="border:2px solid var(--o)"><b>🧾 Bills over $'+(w.billMax||500)+': '+A.length+' waiting for you</b>'+A.map(function(x){return '<div style="padding:10px 0;border-top:1px solid #eee"><div class="say" style="margin:0">'+esc(first(x.by))+' asks to pay <b>'+esc(x.to)+'</b> <b>'+md(x.amt)+'</b> from the safe</div><div class="sm">'+esc(x.why)+' · '+esc(x.at)+'</div><div class="half"><button class="btn gbtn" onclick="billDecide(\''+x.id+'\',1)">Approve ✓</button><button class="btn btn2" onclick="billDecide(\''+x.id+'\',0)">Decline</button></div></div>'}).join('')+'</div>';
- if(M.length)h+='<div class="card"><b>🧾 Bills paid, waiting for MarginEdge ('+M.length+')</b>'+M.map(function(x){return '<div class="row"><span class="sm">'+esc(first(x.by))+' paid '+esc(x.to)+' · '+esc(x.why)+' · '+esc(x.at)+'</span><span class="v">'+m(x.amt)+'</span></div>'}).join('')+'</div>';
+ /* owner 12/11a: paid bills waiting for MarginEdge are on the 'Receipts to check in MarginEdge' card (meCard) */
  return h}
 function billDecide(id,y){var x=(W().billAsks||[]).filter(function(b){return b.id===id})[0];if(!x||!confirm((y?'Approve ':'Decline ')+md(x.amt)+' to '+x.to+'?'))return;call('wDo',[S.t,'billOk',{id:id,yes:y?1:0}],function(){toast(y?'Approved ✓':'Declined');draw()},{state:1})}
+/* owner 12/11a: a store run / bill is done only when an OWNER confirms the receipt is in MarginEdge (paperwork only, no money) */
+function meCard(){var w=W(),L=w.meChecks||[];if(!w.owner||!L.length)return '';
+ return '<div class="card" style="border:2px solid var(--o)"><b>🧾 Receipts to check in MarginEdge ('+L.length+')</b><div class="sm">Look for each receipt in MarginEdge. Only you (an owner) can confirm it.</div>'+L.map(function(x){
+  return '<div style="padding:10px 0;border-top:1px solid #eee"><div class="row"><span>'+esc(first(x.by))+' · '+esc(x.kind==='bill'?x.what+(x.why?' ('+x.why+')':''):x.what)+'</span><span class="v">'+m(x.amt)+'</span></div>'+
+  '<div class="sm">'+(x.kind==='bill'?'Bill paid from the safe ':'Store run ')+esc(x.dayL)+(x.saved?' · receipt saved '+esc(x.saved)+' by '+esc(first(x.by)):'')+(x.kind==='store'&&x.took&&x.took!==x.by?' · '+esc(first(x.took))+' took the cash':'')+(x.notUp?' · '+esc(first(x.by))+' hasn\'t marked it uploaded yet':'')+'</div>'+
+  (x.st==='no'?'<div class="res mid" style="text-align:left">Not there: '+esc(first(x.noFor))+' was asked to upload it again ('+esc(x.noAt)+').</div><button class="btn gbtn" onclick="meOk(\''+x.id+'\')">In MarginEdge ✓</button>':
+   '<div class="half"><button class="btn gbtn" onclick="meOk(\''+x.id+'\')">In MarginEdge ✓</button><button class="btn btn2" onclick="meNo(\''+x.id+'\')">Not there</button></div>')+'</div>'}).join('')+
+  '<button class="btn btn2" onclick="openME()">📸 Open MarginEdge</button></div>'}
+function meMineV(){var w=W();if(w.owner)return '';return (w.meMine||[]).map(function(x){return '<div class="card" style="border:2px solid var(--r)"><b>🧾 Receipt not in MarginEdge</b><div class="say" style="margin:6px 0">Your '+esc(x.what)+' receipt ('+m(x.amt)+', '+esc(x.dayL)+') isn\'t in MarginEdge. Take the photo again or find the paper receipt.</div><button class="btn btn2" onclick="openME()">📸 Open MarginEdge</button><button class="btn gbtn" onclick="meUp(\''+x.id+'\')">Done, uploaded ✓</button></div>'}).join('')}
+function meX(id){return (W().meChecks||[]).filter(function(x){return x.id===id})[0]}
+function meOk(id){var x=meX(id);if(!x||!confirm('Is '+first(x.by)+'\'s '+x.what+' receipt ('+m(x.amt)+', '+x.dayL+') in MarginEdge?'))return;call('wDo',[S.t,'meOk',{id:id}],function(){toast('Checked ✓ In MarginEdge');draw()},{state:1})}
+function meNo(id){var x=meX(id);if(!x||!confirm('Not in MarginEdge? '+first(x.by)+' will be asked to take the photo again or find the paper receipt.'))return;call('wDo',[S.t,'meNo',{id:id}],function(){toast('Sent back to '+first(x.by));draw()},{state:1})}
+function meUp(id){call('wDo',[S.t,'meUp',{id:id}],function(){toast('Thanks ✓ Michael will check it again.');draw()},{state:1})}
 function redoFresh(){var fr=W().freshRow;if(!fr)return;var n=prompt('Redo the fresh start? '+first(fr.by)+'\'s '+m(fr.amt)+' count is voided (kept in the log). The next safe count by Lisa or Chef becomes the fresh start, and no safe money moves until then. Why? (optional)');if(n===null)return;
  call('wDo',[S.t,'redoFresh',{note:n}],function(){toast('Done ✓ The next Lisa/Chef safe count is the fresh start.');draw()},{state:1})}
 /* owner 12/10e: cash leaves the safe for only 4 reasons. Each one opens the flow that already records it (no bank deposits, no owner pickups). */
@@ -837,7 +850,7 @@ function storeV(){var st=S.x.st||(S.x.st={s:1}),h='<button class="back" onclick=
  return h+'<div class="step">Step 3 of 3</div><h2>Save the receipt</h2><label>How much did you spend? (receipt total)</label><input id="amt" inputmode="decimal" value="" placeholder="'+st.amt+'" data-focus>'+
   '<p class="say">'+(st.by&&st.by!==S.me?esc(first(st.by))+' took ':'You took ')+m(st.amt)+(st.what?' ('+esc(st.what)+')':'')+(st.went&&st.went!==S.me&&st.went!==st.by?' for '+esc(first(st.went)):'')+'. Put the change back in the SAFE CASH bag.</p>'+
   '<button class="btn btn2" onclick="openME()">📸 Open MarginEdge</button>'+
-  '<p class="sm">Take a photo of the receipt in MarginEdge, then put the paper receipt in the Receipts folder.</p>'+
+  '<p class="sm">Take a photo of the receipt in MarginEdge and put the paper in the Receipts folder. Michael will check it.</p>'+
   '<button class="btn gbtn" onclick="storeSave()">Photo taken + receipt in folder ✓ Save</button>'+stuck()}
 function storeTake(){var st=S.x.st;call('wDo',[S.t,'storeTake',{amt:st.amt,what:st.what,went:st.went&&st.went!==S.me?st.went:'',k:st.k||''}],function(r){if(r.none){st.from=null;draw();return}st.id=r.id;st.from=r.from;st.s=3;st.day=W().day;saveStore();toast('Go buy it ✓ Keep the receipt.');home()},{state:1})}
 function wentOpts(cur){var o=[S.me],L=['Lisa Dandy','Jason Mottley','Sandra Getter','Rosie Williams'].concat(NAMES||[]);L.forEach(function(n){if(n&&o.indexOf(n)<0&&OWNERS.indexOf(n)<0)o.push(n)});cur=cur||S.me;
@@ -845,7 +858,7 @@ function wentOpts(cur){var o=[S.me],L=['Lisa Dandy','Jason Mottley','Sandra Gett
 function storeCheck(){var a=$('amt').value,w=$('what').value.trim(),wt=($('went')&&$('went').value)||S.me;if(!w){toast('Write what you are buying',true);return}if(!a||!(Number(a)>0)){toast('Guess how much first. Round up. You can\'t go without a number.',true);$('amt').focus();return}
  call('wDo',[S.t,'storeCheck',{amt:a}],function(r){S.x.st={s:2,amt:Number(a),what:w,went:wt,from:r.from,avail:r.avail,k:rk('s')};draw()})}
 function storeSave(){var st=S.x.st,a=$('amt').value;if(a===''){toast('Type the receipt total',true);return}
- call('wDo',[S.t,'storeDone',{id:st.id,amt:a,me:1,paper:1}],function(r){toast(r&&r.already?'Already saved on another phone ✓':'Saved ✓');S.x.st=null;localStorage.removeItem('trmh_store');home()},{state:1})}
+ call('wDo',[S.t,'storeDone',{id:st.id,amt:a,me:1,paper:1}],function(r){toast(r&&r.already?'Already saved on another phone ✓':'Saved ✓ Michael will check it in MarginEdge.');S.x.st=null;localStorage.removeItem('trmh_store');home()},{state:1})}
 
 /* ---------- OWNER: Today at a glance ---------- */
 /* owner 12/4: see exactly what a staff member sees (view only) */
@@ -864,7 +877,7 @@ function fcCard(){var F=W().fc;if(!F||!(F.rows||[]).length)return '';var T=[0,0,
   '<div class="row sm" style="font-weight:700"><span style="flex:2">Name</span><span style="flex:1;text-align:right">Tips</span><span style="flex:1;text-align:right">Cash kept/paid</span><span style="flex:1;text-align:right">Tips on paycheck</span><span style="flex:1;text-align:right">Paycheck</span></div>';
  F.rows.forEach(function(r){T[0]+=r[1];T[1]+=r[2];T[2]+=r[3];T[3]+=r[4]||0;h+='<div class="row sm" style="border-top:1px solid #0001"><span style="flex:2">'+esc(r[0])+'</span><span style="flex:1;text-align:right">'+md(r[1])+'</span><span style="flex:1;text-align:right">'+md(r[2])+'</span><span style="flex:1;text-align:right">'+(r[3]<0?'−'+md(-r[3]):md(r[3]))+'</span><span style="flex:1;text-align:right">'+md(r[4]||0)+'</span></div>'});
  return h+'<div class="row sm" style="border-top:2px solid #0002;font-weight:700"><span style="flex:2">Total</span><span style="flex:1;text-align:right">'+md(Math.round(T[0]*100)/100)+'</span><span style="flex:1;text-align:right">'+md(Math.round(T[1]*100)/100)+'</span><span style="flex:1;text-align:right">'+md(Math.round(T[2]*100)/100)+'</span><span style="flex:1;text-align:right">'+md(Math.round(T[3]*100)/100)+'</span></div><div class="sm" style="margin-top:6px">Tips on paycheck = tips − cash kept/paid − $5 fee. Paycheck includes wages.</div></div>'}
-function ownerV(){var w=W(),b=w.bal||{},h=jobsOwner()+billsOwner()+noticesV()+vaCard();
+function ownerV(){var w=W(),b=w.bal||{},h=jobsOwner()+billsOwner()+meCard()+noticesV()+vaCard();
  h+='<div class="card"><div class="row"><b>Today at a glance</b><a href="#" class="sm" onclick="load(true);return false">↻ Refresh</a></div>';
  h+='<div class="row"><span>Morning checklist</span>'+(w.opened?'<span class="chip okc">✓ '+esc(first(w.opened.by))+' '+esc(w.opened.at)+'</span>':'<span class="chip '+(w.hourNow>=w.openH+1?'bad':'mid')+'">Not done yet</span>')+'</div>';
  if(w.fresh||w.freshRow)h+='<div class="row"><span>Fresh start 12/10</span>'+(w.freshRow?'<span class="chip okc">✓ '+esc(first(w.freshRow.by))+' '+m(w.freshRow.amt)+'</span> <a href="#" class="sm" onclick="redoFresh();return false">Redo fresh start</a>':'<span class="chip mid">Not counted yet</span>')+'</div>';
@@ -898,6 +911,7 @@ function pLine0(p){if(p.what==='COUNT')return p.box+(p.off<0?' short ':' over ')
  if(p.what==='LEFT')return first(p.other)+' left without paying '+m(p.amt);
  if(p.what==='OPENENV')return 'Envelope sealed by '+first(p.other)+': written '+m(p.should)+', counted '+m(p.amt)+' · '+first(p.by);
  if(p.what==='NOTREADY')return first(p.other)+': Square report not ready';
+ if(p.what==='MENO')return String(p.note||'').split(' · ').slice(1).join(' · ');
  if(p.what==='WRONGAMT')return first(p.other)+': Square amount looks wrong · '+p.note;
  if(p.what==='COLLECT')return first(p.by)+' collected own cash (only manager)';
  if(p.what==='STUCK'){var i=(p.note||'').indexOf(': '),wh=i>=0?p.note.slice(0,i):'',tx=i>=0?p.note.slice(i+2):p.note;return first(p.by)+' stuck at '+(WHERE[wh]||wh)+(tx?': '+tx:'')}
@@ -915,7 +929,9 @@ function gLine(e){var by=first(e.by);
  if(e.what==='JOBASK')return by+' asked '+m(e.amt)+' for '+first(e.other)+' (job: '+e.note+')';
  if(e.what==='JOBOK'||e.what==='JOBNO')return by+(e.what==='JOBOK'?' approved ':' declined ')+m(e.amt)+' for '+first(e.other);
  if(e.what==='MOVE')return by+' moved '+m(e.amt)+': '+e.box;
- if(e.what==='STORE')return by+' store run '+m(e.amt)+' ('+e.note+')';
+ if(e.what==='STORE')return by+' store run '+m(e.amt)+' ('+String(e.note).replace(' (MarginEdge not checked yet)',', MarginEdge not checked yet')+')';
+ if(e.what==='MENO')return by+' says a receipt is NOT in MarginEdge: '+String(e.note||'').split(' · ').slice(1).join(' · ');
+ if(e.what==='MEUP')return by+' uploaded a receipt to MarginEdge again';
  if(e.what==='OPEN')return by+' finished the morning checklist';
  if(e.what==='CLOSE')return by+' finished closing';
  if(e.what==='TRY')return by+' miscounted '+e.box+' (counted again)';
@@ -923,7 +939,7 @@ function gLine(e){var by=first(e.by);
  if(e.what==='OPENER')return by+' said '+first(e.other)+' is '+(e.note==='close'?'closing':'opening');
  if(e.what==='JOINT')return by+' confirmed the weekly safe count';
  if(e.what==='SKIPCLOSE')return 'Close of '+e.note+' never finished ('+first(e.other)+')';
- if(e.what==='BILL')return by+' paid a bill: '+e.other+' '+m(e.amt)+' ('+String(e.note).replace(' (MarginEdge not done yet)',', waiting for MarginEdge').replace(/ · ask [0-9a-z]+/,'')+')';
+ if(e.what==='BILL')return by+' paid a bill: '+e.other+' '+m(e.amt)+' ('+String(e.note).replace(' (MarginEdge not done yet)',', waiting for MarginEdge').replace(' (MarginEdge not checked yet)',', MarginEdge not checked yet').replace(/ · ask [0-9a-z]+/,'')+')';
  if(e.what==='BILLASK')return by+' asked to pay '+e.other+' '+m(e.amt)+' ('+e.note+')';
  if(e.what==='BILLOK'||e.what==='BILLNO')return by+(e.what==='BILLOK'?' approved':' declined')+' the '+m(e.amt)+' bill to '+e.other;
  if(e.what==='SAFEOUT')return m(e.amt)+' taken out of the safe: '+e.note+' (taken by '+first(e.other)+')';
@@ -938,7 +954,7 @@ function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.p
 function res(how){call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612110416',lastChk=0;
+var APPV='202612111851',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -954,7 +970,7 @@ var APPV='202612110416',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612110416'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612111851'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
  if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v)&&!S.va)load(false,true,function(){if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v))draw()})}
 var hidAt=0;document.addEventListener('visibilitychange',function(){if(document.hidden){hidAt=Date.now();return}S.x.away=hidAt&&Date.now()-hidAt>180000?1:0;if(S.x.away&&S.x.newV&&!S.f){location.reload();return}lastChk=0;autoFresh()}); // owner 12/4: new version only after 3+ min away, never mid-use
 window.addEventListener('focus',function(){autoFresh()});
