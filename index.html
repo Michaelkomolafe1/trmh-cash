@@ -152,7 +152,7 @@ function draw(){
  $('who').textContent=first(S.me);hb.style.display='';
  if(S.va){hb.textContent='Exit view';hb.onclick=exitVa}else if(S.f){hb.textContent='Exit';hb.onclick=function(){if(confirm('Leave this checklist? You can come back to it.'))home()}}else{hb.textContent='Sign out';hb.onclick=function(){if(confirm('Sign out?'))out()}}
  if(!S.d||!S.d.w){if(S.loadErr){a.innerHTML=retryV();return}a.innerHTML='<p class="muted">Loading…</p>';if(!S.loading){S.loading=1;load(false,false,function(){S.loading=0;draw()})}return}
- var V={hist:histV,days:daysV,editday:editDayV,weektips:weekTipsV,home:homeV,flow:flowV,collect:collectV,one:oneV,oldersafe:olderSafeV,store:storeV,owner:ownerV,fixp:fixpV,payone:payoneV,job:jobV,askpick:askPickV,bill:billV,safeout:safeOutV};
+ var V={hist:histV,days:daysV,editday:editDayV,weektips:weekTipsV,home:homeV,flow:flowV,collect:collectV,one:oneV,oldersafe:olderSafeV,store:storeV,owner:ownerV,fixp:fixpV,payone:payoneV,job:jobV,askpick:askPickV,bill:billV,safeout:safeOutV,stay:stayV}; /* 1216a */
  chkLost();var gq=(S.x.gotQ||[]).filter(function(q){return !q.done})[0];
  a.innerHTML=vaBar()+freshBar()+(gq&&!S.va?gotFull(gq):(V[S.v]||homeV)());a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade');
  var f=a.querySelector('[data-focus]');if(f)setTimeout(function(){f.focus()},60);
@@ -223,6 +223,7 @@ function nextJob(){var w=W();if(!w||w.closed===undefined)return null;
   else if(waitO)return {k:'open-late',ic:'🌅',t:'The morning checklist isn\'t started',sub:first(ao.to)+' hasn\'t started it. Anyone can start it now.',b:'Start',fn:"startFlow('open')",late:1};
   else if(!fo&&!w.owner&&!asked('open')&&w.hourNow>=w.openH&&w.hourNow<w.openH+2)return {k:'ask-open',ask:'open'};
   else return {k:'open',ic:'🌅',t:hello(),b:'Start',fn:"startFlow('open')",plain:1,late:lt,tag:tg}}
+ var ov=(w.over||[])[0];if(ov&&!w.owner)return {k:'over-'+ov.id,over:ov,late:1}; /* 1216a: stayed over 1 h */
  if(w.noMgr&&!w.closed)return {k:'nomgr',ic:'⚠️',t:'No manager is on duty',sub:w.noMgr.n+(w.noMgr.n>1?' people are':' person is')+' still clocked in. No manager since '+w.noMgr.since+'.',b:'I\'m the manager now',fn:'dutyOn()',late:1}; /* 12/14 */
  var out=outList().filter(function(r){return r.clockedOut&&r.name!==S.me&&!r.notReady});
  if(!w.closed&&out.length){var r=out[0];return {k:'co-'+r.key,ic:'🧾',t:'Check out '+first(r.name),sub:first(r.name)+' clocked out at '+r.clockedOut+'.',b:'Check out',fn:"S.x.focus='"+jq(r.key)+"';go('collect')",late:(r.outMin||0)>20}}
@@ -259,6 +260,22 @@ function alsoV(j){var sk=j&&/^co-/.test(j.k)?j.k.slice(3):null,L=alsoList(sk);if
  return '<div class="card also" id="also"><b>Also waiting</b>'+L.map(function(r){return '<button class="arow" data-k="'+esc(r.key)+'" onclick="alsoGo(this)"><span class="an">'+esc(first(r.name))+(r.clockedOut?' <span class="sm">(left)</span>':'')+'</span>'+
   (r._ow>0?'<span class="pill p-owes">owes '+md(r._ow)+'</span>':'<span class="pill p-gets">house pays '+md(r._lf)+'</span>')+'<span class="ch">▶</span></button>'}).join('')+'</div>'}
 function alsoGo(el){S.x.focus=el.getAttribute('data-k');go('collect')}
+/* 1216a (owner 12/15): '<Name> is 1 h past their 3:00 PM shift' + Clock out at their scheduled end / Staying, reason */
+function overV(j){var o=j.over,n=first(o.name);return '<div class="gox urgent" id="overcard"><div class="ic">⏰</div><h1>'+esc(o.name)+' is '+o.h+' h past their '+esc(o.sl)+' shift</h1>'+
+ '<p class="sub">Still clocked in. Clock them out, or write why they are staying.'+(o.lastAct?' Their last sale was '+esc(o.atL)+', so the clock-out is '+esc(o.atL)+'.':'')+'</p>'+
+ '<button class="go" onclick="overOut(\''+jq(o.id)+'\')">Clock out at '+esc(o.lastAct?o.atL:o.sl)+' ▶</button>'+
+ '<button class="go" style="background:#fff;color:var(--b);border:2px solid var(--b)" onclick="S.x.stayFor='+esc(JSON.stringify(o.name))+';go(\'stay\')">Staying, reason…</button>'+
+ '<button class="other" onclick="S.x.skip=\''+jq(j.k)+'\';draw()">Something else</button></div>'}
+function overOut(id){var o=(W().over||[]).filter(function(x){return x.id===id})[0];if(!o)return;var t=o.lastAct?o.atL:o.sl;if(!confirm('Clock '+first(o.name)+' out in Square at '+t+'?'))return;
+ call('wDo',[S.t,'clockReq',{id:id}],function(r){toast('Saved ✓ The app clocks '+first(o.name)+' out at '+((r&&r.at)||t)+' within 5 minutes.');home()},{state:1})}
+function stayV(){var n=S.x.stayFor||'',w=W(),M=(NAMES||[]).filter(function(x){return OWNERS.indexOf(x)<0});if(M.indexOf(S.me)<0&&OWNERS.indexOf(S.me)<0)M.unshift(S.me);
+ return '<button class="back" onclick="home()">‹ Back</button><h2>'+esc(first(n))+' is staying</h2><p class="say">Why are they staying past their shift? (short)</p><input id="stwhy" maxlength="120" placeholder="e.g. big party at 2:30, helping close">'+
+ '<p class="say">Which manager OK\'d it?</p><select id="stok"><option value="">Pick a name</option>'+M.concat(OWNERS).map(function(x){return '<option'+(x===S.me?' selected':'')+' value="'+esc(x)+'">'+esc(x)+'</option>'}).join('')+'</select>'+
+ '<button class="btn gbtn" onclick="saveStay()">Save ✓</button><p class="sm">Saved in the Cash Log. The owner sees it.</p>'}
+function saveStay(){var why=($('stwhy').value||'').trim(),ok=$('stok').value;if(why.length<3){toast('Write a short reason',true);return}if(!ok){toast('Pick which manager OK\'d it',true);return}
+ call('wDo',[S.t,'stay',{name:S.x.stayFor,note:why,okBy:ok}],function(){toast('Saved ✓');home()},{state:1})}
+/* 1216a: close screen: still clocked in */
+function stillOnV(){var L=W().stillOn||[];return L.length?'<div class="res bad" id="stillon" style="text-align:left">Still clocked in: '+esc(L.join(', '))+'. Clock them out before you leave.</div>':''}
 function goV(j){return '<div class="gox'+(j.late?' urgent':'')+(alsoList(/^co-/.test(j.k)?j.k.slice(3):null).length?' wal':'')+'">'+(j.plain?'':'<div class="hi">'+esc(hello())+'</div>')+'<div class="ic">'+j.ic+'</div>'+(j.tag?'<div class="tag">'+esc(j.tag)+'</div>':'')+
  '<h1>'+esc(j.t)+'</h1>'+(j.sub?'<p class="sub">'+esc(j.sub)+'</p>':'<div style="height:18px"></div>')+'<button class="go" onclick="'+j.fn+'">'+esc(j.b)+' ▶</button>'+
  '<button class="other" onclick="S.x.skip=\''+jq(j.k)+'\';draw()">Something else</button></div>'}
@@ -284,7 +301,7 @@ function jointOk(){call('wDo',[S.t,'joint',{}],function(){toast('Thanks ✓');dr
 function homeV(){
  var w=W(),h='';
  if(w.owner&&!S.x.mgr)return ownerV();
- var j=nextJob();if(j&&S.x.skip!==j.k)return onceV()+(j.ask?askV(j.ask):goV(j))+alsoV(j);
+ var j=nextJob();if(j&&S.x.skip!==j.k)return onceV()+(j.ask?askV(j.ask):j.over?overV(j):goV(j))+alsoV(j);
  if(!w.owner)return mgrHome();
  h+=onceV()+jobsMine()+jointCard()+glanceV();
  var wait=needCollect(false).length;
@@ -426,7 +443,7 @@ function head(st){var L=steps(),i=0;L.forEach(function(s,k){if(s.id===st.id)i=k}
 function sayOf(st){return typeof st.say==='function'?st.say():(st.say||'')}
 function flowV(){var st=curStep();
  if(st.show&&!st.show()){var L0=FLOWS[S.f.mode],i0=-1;L0.forEach(function(s,k){if(s.id===st.id)i0=k});st=nextShown(i0);S.f.id=st.id}
- var h=head(st),K=st.kind;
+ var h=head(st)+(S.f.mode==='close'?stillOnV():''),K=st.kind; /* 1216a */
  if(K==='count')h+=countV(st);
  else if(K==='info')h+='<h2>'+esc(st.t)+'</h2><p class="say">'+sayOf(st)+'</p><button class="btn" onclick="next()">'+(st.btn||'Done')+'</button>';
  else if(K==='act')h+='<h2>'+esc(st.t)+'</h2><p class="say">'+sayOf(st)+'</p><button class="btn" onclick="doAct(\''+st.act+'\')">'+(st.btn||'Done')+'</button>';
@@ -951,7 +968,17 @@ function dispCard(){var D=W().disputes||[];if(!D.length)return '';return '<div c
   '<button class="btn btn2" style="padding:10px;margin-top:6px" onclick="dispGo(\''+x.id+'\',0)">App is right</button></div>'}).join('')+'</div>'}
 function dispGo(id,right,got,app){if(!confirm(right?'Change it to '+md(got)+'? The other '+md(Math.max(0,app-got))+' is forgiven (not collected, not taken from pay).':'Keep the app\'s amount and close this dispute?'))return;
  call('wDo',[S.t,right?'dispRight':'dispApp',{id:id}],function(){toast('Saved ✓');load(true,false)},{state:1})}
-function ownerV(){var w=W(),b=w.bal||{},h=dispCard()+jobsOwner()+billsOwner()+meCard()+noticesV()+vaCard();
+/* 1216a (owner 12/15): Yesterday card on the owner home (no email) */
+function ydayCard(){var y=W().yday;if(!y)return '';var R=function(k,v){return '<div class="row"><span class="k">'+k+'</span><span class="v">'+v+'</span></div>'},L=function(t,x){return x.length?'<div style="margin-top:8px"><b class="sm">'+t+'</b>'+x.map(function(s){return '<div class="sm">• '+s+'</div>'}).join('')+'</div>':''};
+ var h='<div class="card" id="ydaycard"><b>Yesterday · '+esc(y.label)+'</b> '+(y.closed?(y.closed.auto?'<span class="chip mid">auto-closed '+esc(y.closed.at)+'</span>':'<span class="chip okc">✓ closed by '+esc(first(y.closed.by))+' '+esc(y.closed.at)+'</span>'):'<span class="chip bad">not closed</span>');
+ h+=R('Collected',m(y.collected))+R('Paid out',m(y.paid))+R('Sealed envelope',m(y.sealed))+R('Safe (book)',m(y.safe)+(y.safeNc>0.004?' <span class="sm">incl. '+m(y.safeNc)+' not counted yet</span>':''));
+ h+=L('Still owes the house',(y.owes||[]).map(function(o){return esc(o.n)+' '+md(o.a)+' (carried to their next shift)'}));
+ h+=L('House owes (on the paycheck)',(y.pay||[]).map(function(o){return esc(o.n)+' '+md(o.a)}));
+ h+=L('Not finished',(y.unfinished||[]).map(esc));
+ h+=L('Stayed past their schedule',(y.stays||[]).map(function(s){var t=Math.floor(s.ov/60),mi=s.ov%60;return esc(s.n)+': '+(t?t+' h ':'')+(mi?mi+' min':'')+' past '+esc(s.sl)+(s.end?' (out '+esc(s.end)+')':'')+' · '+(s.note?'note: '+esc(s.note):'<b style="color:var(--r)">stayed over, no note</b>')}));
+ h+=L('Auto clock-outs',(y.auto||[]).map(esc));
+ return h+'</div>'}
+function ownerV(){var w=W(),b=w.bal||{},h=dispCard()+jobsOwner()+billsOwner()+meCard()+ydayCard()+noticesV()+vaCard();
  h+='<div class="card"><div class="row"><b>Today at a glance</b><a href="#" class="sm" onclick="load(true);return false">↻ Refresh</a></div>';
  h+='<div class="row"><span>Morning checklist</span>'+(w.opened?'<span class="chip okc">✓ '+esc(first(w.opened.by))+' '+esc(w.opened.at)+'</span>':'<span class="chip '+(w.hourNow>=w.openH+1?'bad':'mid')+'">Not done yet</span>')+'</div>';
  if(w.fresh||w.freshRow)h+='<div class="row"><span>Fresh start 12/10</span>'+(w.freshRow?'<span class="chip okc">✓ '+esc(first(w.freshRow.by))+' '+m(w.freshRow.amt)+'</span> <a href="#" class="sm" onclick="redoFresh();return false">Redo fresh start</a>':'<span class="chip mid">Not counted yet</span>')+'</div>';
@@ -1088,7 +1115,7 @@ function res(how){var p0=(W().problems||[]).filter(function(x){return x.id===S.x
  call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612152204',lastChk=0;
+var APPV='202612152318',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -1104,7 +1131,7 @@ var APPV='202612152204',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612152204'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612152318'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
  if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v)&&!S.va)load(false,true,function(){if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v))draw()})}
 var hidAt=0;document.addEventListener('visibilitychange',function(){if(document.hidden){hidAt=Date.now();return}S.x.away=hidAt&&Date.now()-hidAt>180000?1:0;if(S.x.away&&S.x.newV&&!S.f){location.reload();return}lastChk=0;autoFresh()}); // owner 12/4: new version only after 3+ min away, never mid-use
 window.addEventListener('focus',function(){autoFresh()});
