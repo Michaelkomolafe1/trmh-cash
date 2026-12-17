@@ -128,7 +128,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;rep('
 function call(fn,args,ok,o){o=o||{};if(S.va){if(fn==='wState'||fn==='wRefresh'){fn='wState';args=[S.t,S.va];o.state=false}else if(fn!=='appNames'){toast('View only. You are looking as '+first(S.va)+'.',true);return}}if((fn==='wState'||fn==='wRefresh')&&S.d&&S.d.w)o.quiet=true; /* owner 12/4: show what we have, refresh in the background */if(!o.quiet)busy(true);
  var t0=Date.now(),slowSent=0,gen=0,cur=null,slowT=null,armSlow=function(){clearTimeout(slowT);slowT=setTimeout(function(){slowSent=1;rep('slow: '+fn+' still waiting after '+Math.round((Date.now()-t0)/1000)+' s'+(o.quiet?' (background)':''),Date.now()-t0);if(o.onSlow)o.onSlow()},SLOWMS)};armSlow();
  var fin=function(){clearTimeout(slowT);if(slowSent)rep('slow: '+fn+' finished after '+Math.round((Date.now()-t0)/1000)+' s',Date.now()-t0);repFlush()};
- var rd=/^(wState|wRefresh|appNames|appLogin|wDayView|wDays|wWeekTips)$/.test(fn),tries=rd?3:2,ik=rd?'':fn+'|'+JSON.stringify((args||[]).slice(1)),RP={};try{RP=JSON.parse(localStorage.getItem('trmh_rid')||'{}')}catch(e){}
+ var rd=/^(wState|wRefresh|appNames|appLogin|wDayView|wDays|wWeekTips|wTipList)$/.test(fn),tries=rd?3:2,ik=rd?'':fn+'|'+JSON.stringify((args||[]).slice(1)),RP={};try{RP=JSON.parse(localStorage.getItem('trmh_rid')||'{}')}catch(e){}
  var rid=rd?'':(RP[ik]||(Date.now().toString(36)+Math.random().toString(36).slice(2,8)));if(!rd){RP[ik]=rid;try{localStorage.setItem('trmh_rid',JSON.stringify(RP))}catch(e){}}
  var ridDone=function(){if(rd)return;try{var P=JSON.parse(localStorage.getItem('trmh_rid')||'{}');delete P[ik];localStorage.setItem('trmh_rid',JSON.stringify(P))}catch(e){}};
  if(!o.quiet)BUSYTRY=function(){if(rd){/* read: start a fresh try, ignore the stuck one */var a=cur;tries=3;busy(true);BUSYTRY=BT;armSlow();go1();try{if(a)a.abort()}catch(e){}}
@@ -152,7 +152,7 @@ function draw(){
  $('who').textContent=first(S.me);hb.style.display='';
  if(S.va){hb.textContent='Exit view';hb.onclick=exitVa}else if(S.f){hb.textContent='Exit';hb.onclick=function(){if(confirm('Leave this checklist? You can come back to it.'))home()}}else{hb.textContent='Sign out';hb.onclick=function(){if(confirm('Sign out?'))out()}}
  if(!S.d||!S.d.w){if(S.loadErr){a.innerHTML=retryV();return}a.innerHTML='<p class="muted">Loading…</p>';if(!S.loading){S.loading=1;load(false,false,function(){S.loading=0;draw()})}return}
- var V={hist:histV,days:daysV,editday:editDayV,weektips:weekTipsV,home:homeV,flow:flowV,collect:collectV,one:oneV,oldersafe:olderSafeV,store:storeV,owner:ownerV,fixp:fixpV,payone:payoneV,job:jobV,askpick:askPickV,bill:billV,safeout:safeOutV,stay:stayV}; /* 1216a */
+ var V={hist:histV,days:daysV,editday:editDayV,weektips:weekTipsV,home:homeV,flow:flowV,collect:collectV,one:oneV,oldersafe:olderSafeV,store:storeV,owner:ownerV,fixp:fixpV,payone:payoneV,job:jobV,askpick:askPickV,bill:billV,safeout:safeOutV,stay:stayV,tipout:tipoutV,safecash:safeCashV}; /* 1217a */ /* 1216a */
  chkLost();var gq=(S.x.gotQ||[]).filter(function(q){return !q.done})[0];
  a.innerHTML=vaBar()+freshBar()+(gq&&!S.va?gotFull(gq):(V[S.v]||homeV)());a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade');
  var f=a.querySelector('[data-focus]');if(f)setTimeout(function(){f.focus()},60);
@@ -325,6 +325,7 @@ function homeV(){
  h+=bigB('startFlow(\'bar\')','🍸','New bartender','Count the drawer with them',0);
  if(w.safe)h+=bigB('startFlow(\'safe\')','🔐','Count the safe',w.safeCounted?'Counted today ✓':'Every day: not counted yet today',w.sealedN||0);
  if(false)h+=bigB('go(\'oldersafe\')','💵','Pay older tips from the safe','Anyone who worked today and is still owed',(function(){var s={};(w.older||[]).forEach(function(o){if(o.worked)s[o.name]=1});return Object.keys(s).length})());
+ h+=bigB("tipGo()",'💵','Tip out','Pay servers the tips they are owed for the week, in cash.',0); /* 1217a */
  h+=bigB('startFlow(\'take\')','🔁','Take over from another manager','Count today\'s envelope with them',0);
  if(w.started&&!w.closed&&!(sug&&/close/.test(sug[0])))h+=bigB('startFlow(\'close\')','🌙','Close for the night','Closing checklist',0);
  if(w.started&&!w.opened&&!(sug&&/open/.test(sug[0])))h+=bigB('startFlow(\'open\')','🌅','Start the day','Morning checklist',0);
@@ -343,9 +344,8 @@ function mgrHome(){var w=W(),h=onceV()+meMineV()+jobsMine()+billCards()+jointCar
  if(!w.closed&&wt.length)L.push(bigB("S.x.focus=null;go('collect')",'🧾','Check out servers','Waiting: '+esc(wt.map(function(r){return first(r.name)}).join(', ')),wt.length));
  if(so)L.push(bigB(so.srv?"startStore(1,'"+so.id+"')":'startStore(1)','🛒','Store run','Back from the store? Save the receipt.',0));
  else if(w.safe)L.push(bigB('startStore()','🛒','Store run','Buying something for the restaurant. Money from the safe.',0)); /* owner 12/9b: Lisa/Chef only */
- if(w.safe)L.push(bigB("go('job')",'💼','Special duty','Someone did an extra job. The owner approves it.',0)); /* owner 12/9c: Store run, Special duty, Pay a bill = Lisa/Chef only */
- if(w.safeP)L.push(bigB("S.x.bl={s:1};go('bill')",'🧾','Pay a bill','Paying a person or company. Money from the safe.',0));
- if(w.safeOut&&w.safe)L.push(bigB("S.x.so=null;go('safeout')",'🏦','Cash taken out of the safe','Special duty, paying servers, a store run or a bill.',0)); /* 1214a: no dead-end safe router on Sandra's home */
+ if(w.safe)L.push(bigB("safeGo()",'🏦','Take cash from the safe','Pay staff · Bill or supplies · Special duty · Deposit or owner pickup · Other',0)); /* 1217a: one screen, 5 labels (replaces Special duty / Pay a bill / Cash taken out) */
+ L.push(bigB("tipGo()",'💵','Tip out','Pay servers the tips they are owed for the week, in cash.',0)); /* 1217a */
  if(w.started&&!w.closed)L.push(bigB("startFlow('close')",'🌙','Close for the night','Closing checklist ('+esc(w.closeLabel)+' close).',0,w.hourNow>=w.closeH-1?'sug':''));
  if(w.safe&&L.length>3)h+=L.slice(0,3).join('')+'<details class="more"><summary>More</summary>'+L.slice(3).join('')+'</details>';else h+=L.join('');
  h+=resCard(); /* owner 12/10e */
@@ -971,11 +971,85 @@ function vaJump(k){var fl=(W().flow||{})[k];if(!fl)return;S.f={mode:k,id:fl.step
 function exitVa(){S.va=null;S.me=S.meReal||localStorage.getItem('trmh_me');S.d=S.dReal||null;S.f=null;S.c=null;S.x.mgr=0;S.x.ended=0;S.v='home';draw();load(false,true)}
 function vaCard(){if(!NAMES)getNames();var L=(NAMES||[]).filter(function(n){return OWNERS.indexOf(n)<0});
  return '<div class="card"><b>👀 See what someone sees</b><div class="sm">Their exact screen, view only. Nothing can be changed.</div><select id="vasel"><option value="">Pick a name</option>'+L.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select><button class="btn btn2" onclick="vaStart()">See their screen ▶</button></div>'}
-function fcCard(){var F=W().fc;if(!F||!(F.rows||[]).length)return '';var T=[0,0,0,0];
- var h='<div class="card"><b>This pay week so far</b> <span class="sm">('+esc(F.wk)+')</span><div class="sm" style="margin:2px 0 6px"><b>Estimate. Final Monday afternoon.</b> Updated '+esc(F.at)+'.</div>'+
-  '<div class="row sm" style="font-weight:700"><span style="flex:2">Name</span><span style="flex:1;text-align:right">Tips</span><span style="flex:1;text-align:right">Cash kept/paid</span><span style="flex:1;text-align:right">Tips on paycheck</span><span style="flex:1;text-align:right">Paycheck</span></div>';
- F.rows.forEach(function(r){T[0]+=r[1];T[1]+=r[2];T[2]+=r[3];T[3]+=r[4]||0;h+='<div class="row sm" style="border-top:1px solid #0001"><span style="flex:2">'+esc(r[0])+'</span><span style="flex:1;text-align:right">'+md(r[1])+'</span><span style="flex:1;text-align:right">'+md(r[2])+'</span><span style="flex:1;text-align:right">'+(r[3]<0?'−'+md(-r[3]):md(r[3]))+'</span><span style="flex:1;text-align:right">'+md(r[4]||0)+'</span></div>'});
- return h+'<div class="row sm" style="border-top:2px solid #0002;font-weight:700"><span style="flex:2">Total</span><span style="flex:1;text-align:right">'+md(Math.round(T[0]*100)/100)+'</span><span style="flex:1;text-align:right">'+md(Math.round(T[1]*100)/100)+'</span><span style="flex:1;text-align:right">'+md(Math.round(T[2]*100)/100)+'</span><span style="flex:1;text-align:right">'+md(Math.round(T[3]*100)/100)+'</span></div><div class="sm" style="margin-top:6px">Tips on paycheck = tips − cash kept/paid − $5 fee. Paycheck includes wages.</div></div>'}
+/* 1217a (owner 12/16): Tip out. Tips still owed for the pay week, paid in cash from today's cash (any manager) or the safe (Lisa/Chef).
+   The server confirms 'You got $X in tips. Is this right?' No = a dispute for the owner. Names and tip amounts only (no wages, no totals). */
+function tipGo(safe){S.x.tipSafe=safe?1:0;S.x.tp=null;S.x.tpe=null;S.x.tsel=null;S.x.tres=null;S.x.tokd=0;go('tipout');call('wTipList',[S.t],function(r){S.x.tp=r;draw()},{quiet:1,fail:function(e){S.x.tpe=String(e||'').replace(/^Error:\s*/,'');draw()}})}
+function tipoutV(){var r=S.x.tp,h='<button class="back" onclick="home()">‹ Back</button><h2>Tip out</h2>';
+ if(S.x.tres)return h+tipDoneV();if(S.x.tsel)return h+tipPayV();
+ if(S.x.tpe)return h+'<div class="res bad">'+esc(S.x.tpe)+'</div>';if(!r)return h+'<p class="muted">Loading…</p>';
+ h+='<p class="sm">Tips still owed for the pay week (Mon–Sun), paid in cash. Whatever you pay comes off their paycheck. <b>Today\'s tips</b> are paid at <b>Check out</b> as usual.</p>';
+ (r.weeks||[]).forEach(function(k,wi){h+='<div class="card" id="tipwk'+wi+'"><b>'+(k.last?'Last week':'This week')+'</b> <span class="sm">('+esc(k.label)+')</span>';
+  if(k.shut)h+='<div class="sm tipshut">'+esc(k.shut)+'</div>';
+  else if(!k.ready)h+='<div class="sm">Not ready yet. It fills after the hourly pay update.</div>';
+  else if(!k.people.length)h+='<div class="res okc">Nobody is owed tips ✓</div>';
+  else k.people.forEach(function(p,pi){h+='<div class="row tiprow" style="padding:8px 0;border-top:1px solid #0001"><span><b>'+esc(p.name)+'</b><span class="sm"> owed '+m(p.owed)+(p.tipped?' · got '+md(p.tipped)+' already':'')+'</span></span>'+(p.pay>=1?'<button class="hb" style="color:var(--b);border-color:var(--b)" onclick="tipSel('+wi+','+pi+')">Pay '+md(p.pay)+'</button>':'<span class="sm">under $1: stays on the paycheck</span>')+'</div>'});
+  if(k.last&&!k.shut)h+='<div class="sm" style="margin-top:6px">Last week can be paid until Monday 12:00 noon. After that it is on payroll.</div>';
+  h+='</div>'});
+ return h}
+function tipSel(wi,pi){var r=S.x.tp,k=r.weeks[wi],p=k.people[pi];S.x.tsel={wk:k.wk,label:k.label,last:k.last,name:p.name,owed:p.owed,pay:p.pay,envMax:p.envMax,src:(r.closed||S.x.tipSafe)&&r.safe?'BAG':r.closed?'':'ENV',diff:0,v:''};draw()}
+function tipKeep(){var s=S.x.tsel;if(s&&$('tamt'))s.v=$('tamt').value}
+function tipSrc(x){tipKeep();S.x.tsel.src=x;draw()}
+function tipDiff(){S.x.tsel.diff=1;draw()}
+function tipPayV(){var s=S.x.tsel,r=S.x.tp||{},fn=esc(first(s.name)),h='<div class="card"><div class="row"><b>'+esc(s.name)+'</b><span class="v">owed '+m(s.owed)+'</span></div><div class="sm">'+(s.last?'Last week':'This week')+' · '+esc(s.label)+'</div></div>';
+ if(s.diff)h+='<label>How much are you handing '+fn+'?</label><input id="tamt" inputmode="decimal" placeholder="0.00" data-focus value="'+esc(s.v||'')+'"><div class="sm">Up to '+m(s.owed)+'. The rest stays on the paycheck.</div>';
+ else h+='<p class="say">Hand '+fn+' <b>'+md(s.pay)+'</b>.'+(s.owed-s.pay>=0.01?' <span class="sm">('+m(Math.round((s.owed-s.pay)*100)/100)+' stays on the paycheck)</span>':'')+'</p><button class="link" id="tipdiff" onclick="tipDiff()">Different amount</button>';
+ h+='<label>Where does the cash come from?</label><div class="half">'+(r.closed?'':'<button class="btn '+(s.src==='ENV'?'gbtn':'btn2')+'" id="tsrcenv" onclick="tipSrc(\'ENV\')">Today\'s cash</button>')+(r.safe?'<button class="btn '+(s.src==='BAG'?'gbtn':'btn2')+'" id="tsrcbag" onclick="tipSrc(\'BAG\')">Safe</button>':'')+'</div>';
+ if(r.closed&&!r.safe)h+='<div class="res mid">Today is closed: the envelope is sealed. Lisa or Chef can pay from the safe.</div>';
+ if(s.src==='ENV'&&!s.diff&&s.envMax<s.pay)h+='<div class="res mid" id="tipenv">Today\'s cash has only '+md(s.envMax)+' right now.'+(r.safe?' Pay from the safe, or tap Different amount.':' Tap Different amount, or Lisa or Chef can pay from the safe.')+'</div>';
+ if(s.src)h+='<button class="btn gbtn" id="tipgo" onclick="tipSave()">Pay '+fn+(s.diff?'':' '+md(s.pay))+' from '+(s.src==='BAG'?'the safe':'today\'s cash')+'</button>';
+ return h+'<button class="btn btn2" onclick="S.x.tsel=null;draw()">Cancel</button>'}
+function tipSave(){tipKeep();var s=S.x.tsel,v=s.diff?String(s.v||'').trim():String(s.pay),a=Number(v.replace(/[$,\s]/g,''));
+ if(v===''||isNaN(a)||a<=0){toast('Type how much you are handing them',true);return}
+ if(a>s.owed+0.004){toast('That\'s more than '+first(s.name)+' is owed ('+m(s.owed)+')',true);return}
+ call('wTipOut',[S.t,s.wk,s.name,a,s.src],function(res){S.x.tres=res;S.x.tsel=null;S.x.tokd=0;draw()},{state:1})}
+function tipDoneV(){var c=S.x.tres,fn=esc(first(c.name));
+ return '<h2>Show '+fn+' this</h2><div class="show"><div class="pn">'+esc(c.name)+'</div><div class="math">You got <b>'+md(c.amt)+'</b> in tips<br>Week '+esc(c.label)+(c.rest>0?'<br>'+m(c.rest)+' more stays on your paycheck':'<br>Your paycheck has no more tips for this week so far')+'</div></div>'+
+  (S.x.tokd?'':'<p class="say">'+fn+', you got <b>'+md(c.amt)+'</b> in tips. Is this right?</p><div class="half"><button class="btn gbtn" onclick="tipOk(1)">Yes ✓</button><button class="btn btn2" onclick="tipOk(0)">No</button></div>')+
+  '<button class="btn" id="tipdone" onclick="tipGo(S.x.tipSafe)">Done</button>'}
+function tipOk(y){var c=S.x.tres;call('wDo',[S.t,'ok',{id:c.id,yes:y}],function(){S.x.tokd=1;toast(y?'Thanks ✓':'Saved and reported.',!y);draw()})}
+/* 1217a add-on (owner 12/16): Take cash from the safe. Lisa/Chef/owners. One screen: a label, the amount, the text box(es), Save. */
+var SAFEK=[['staff','🤝','Pay staff','Tips owed, or back pay / an advance (comes off their paycheck)'],['bill','🧾','Bill or supplies','Goes on the MarginEdge receipt list'],['duty','💼','Special duty','An extra job: deep cleaning, freezer cleaning…'],['deposit','🏦','Deposit or owner pickup',''],['other','📝','Other','Drawer change or anything else (note needed)']];
+function safeGo(k){S.x.sc={k:k||null};go('safecash')}
+function scPick(k){scKeep();S.x.sc={k:k,v:S.x.sc&&S.x.sc.v};draw()}
+function scKeep(){var s=S.x.sc;if(!s)return;['scamt','sctext','scwhat','scwho'].forEach(function(i){if($(i))s[i]=$(i).value})}
+function staffList(){var o={},w=W();(w.team||[]).concat(NAMES||[],rows().map(function(r){return r.name})).forEach(function(n){if(n&&OWNERS.indexOf(n)<0&&n!==S.me&&!/^NOT ASSIGNED/.test(n))o[n]=1});return Object.keys(o).sort()}
+function scIn(id,lab,ph,list){var s=S.x.sc||{};return '<label>'+lab+'</label><input id="'+id+'" '+(list?'list="'+list+'" ':'')+'placeholder="'+esc(ph)+'" value="'+esc(s[id]||'')+'" style="font-size:18px">'}
+function safeCashV(){var w=W(),s=S.x.sc||(S.x.sc={}),h='<button class="back" onclick="home()">‹ Back</button><h2>Take cash from the safe</h2>';
+ if(s.res)return h+scDoneV();
+ if(!w.safe)return h+'<div class="res bad">Only Lisa or Chef take cash from the safe.</div>';
+ if(w.safeShut)h+='<div class="chip mid">🔒 '+esc(w.safeShut)+'</div>';
+ h+='<p class="sm">Pick what it is for. Every dollar out of the safe gets one of these.</p>';
+ SAFEK.forEach(function(b){h+='<button class="big'+(s.k===b[0]?' sug':'')+'" id="sc_'+b[0]+'" onclick="scPick(\''+b[0]+'\')"><span class="i">'+b[1]+'</span><span>'+b[2]+(b[3]?'<span class="s">'+b[3]+'</span>':'')+'</span></button>'});
+ if(!s.k)return h;
+ var f='<div class="card" id="scform"><b>'+esc(SAFEK.filter(function(b){return b[0]===s.k})[0][2])+'</b>';
+ if(s.k==='staff'){
+  f+='<div class="half"><button class="btn btn2" id="sc_tips" onclick="tipGo(1)">Tips owed (Tip out)</button><button class="btn '+(s.sub==='adv'?'gbtn':'btn2')+'" id="sc_adv" onclick="scKeep();S.x.sc.sub=\'adv\';draw()">Back pay / advance</button></div>';
+  if(s.sub!=='adv')return h+f+'</div>';
+  var L=staffList();f+='<label>Who?</label><select id="scwho" style="font-size:18px"><option value="">Pick the person</option>'+L.map(function(n){return '<option'+(s.scwho===n?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select><div class="sm">It comes off their paycheck (this pay week). They confirm it next.</div>';
+ }
+ f+='<label>How much?</label><input id="scamt" inputmode="decimal" placeholder="0.00" value="'+esc(s.scamt||'')+'" style="font-size:22px">';
+ if(s.k==='bill')f+=scIn('sctext','Who was paid / what was bought?','Georgia Power, or ice + cups at Restaurant Depot')+'<div class="sm">It goes on the owner\'s MarginEdge receipt list: put the receipt or bill in MarginEdge.</div><button class="link" onclick="S.x.bl={s:1};go(\'bill\')">Over $500? Send it to the owner</button>';
+ if(s.k==='duty')f+=scIn('scwhat','What was it for?','deep cleaning, freezer cleaning…')+scIn('scwho','Who is it going to?','type a name','scnames')+'<datalist id="scnames">'+staffList().map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist><div class="sm">Extra cash pay. It is NOT taken off their paycheck.</div>';
+ if(s.k==='deposit')f+=scIn('sctext','Note (optional)','bank deposit, or the owner picked it up');
+ if(s.k==='other')f+=scIn('sctext','What was it for? (needed)','change for the drawer…');
+ return h+f+'<button class="btn gbtn" id="scsave" onclick="scSave()">Save</button></div>'}
+function scSave(){scKeep();var s=S.x.sc,a=Number(String(s.scamt||'').replace(/[$,\s]/g,''));if(!(a>0)){toast('Type the amount',true);return}
+ var d={amt:a};if(s.k==='staff')d.who=s.scwho||'';if(s.k==='duty'){d.what=s.scwhat||'';d.who=s.scwho||''}if(/^(bill|deposit|other)$/.test(s.k))d.text=s.sctext||'';
+ call('wSafeCash',[S.t,s.k,d],function(r){if(s.k==='staff'){S.x.sc={res:r,okd:0};draw();return}toast('Saved ✓ '+r.label+' '+md(r.amt));S.x.sc=null;home()},{state:1})}
+function scDoneV(){var c=S.x.sc.res,fn=esc(first(c.name));return '<h2>Show '+fn+' this</h2><div class="show"><div class="pn">'+esc(c.name)+'</div><div class="math">You got <b>'+md(c.amt)+'</b> back pay / advance from the safe<br>It comes off your paycheck</div></div>'+
+ (S.x.sc.okd?'':'<p class="say">'+fn+', you got <b>'+md(c.amt)+'</b>. Is this right?</p><div class="half"><button class="btn gbtn" onclick="scOk(1)">Yes ✓</button><button class="btn btn2" onclick="scOk(0)">No</button></div>')+'<button class="btn" id="scdone" onclick="S.x.sc=null;home()">Done</button>'}
+function scOk(y){var c=S.x.sc.res;call('wDo',[S.t,'ok',{id:c.id,yes:y}],function(){S.x.sc.okd=1;toast(y?'Thanks ✓':'Saved and reported.',!y);draw()})}
+function safeWeekCard(){var s=W().safeWeek;if(!s)return '';var h='<div class="card" id="safeweek"><b>Safe cash out this week by label</b> <span class="sm">('+esc(s.wk)+')</span>';
+ s.rows.forEach(function(r){h+='<details class="more"><summary class="row"><span>'+esc(r.label)+(r.n?' <span class="sm">('+r.n+')</span>':'')+'</span><span class="v">'+m(r.amt)+'</span></summary>'+(r.lines||[]).map(function(l){return '<div class="sm">• '+esc(l)+'</div>'}).join('')+'</details>'});
+ return h+'<div class="row" style="border-top:2px solid #0002;font-weight:700"><span>Total out of the safe</span><span class="v">'+m(s.total)+'</span></div></div>'}
+function dutyCard(){var s=W().safeWeek;if(!s||!(s.duty||[]).length)return '';return '<div class="card" id="dutycard"><b>Special duty paid in cash</b> <span class="sm">(this pay week, '+esc(s.wk)+'; extra pay, not taken off the paycheck)</span>'+
+ s.duty.map(function(p){return '<div class="row sm"><span>'+esc(p.name)+' <span class="muted">'+esc(p.items.join(', '))+'</span></span><span class="v">'+m(p.amt)+'</span></div>'}).join('')+'</div>'}
+function fcCard(){var F=W().fc;if(!F||!(F.rows||[]).length)return '';var T=[0,0,0,0,0],C=function(v,b){return '<span style="flex:1;text-align:right'+(b?';font-weight:700':'')+'">'+v+'</span>'};
+ var h='<div class="card" id="fccard"><b>This pay week so far</b> <span class="sm">('+esc(F.wk)+')</span><div class="sm" style="margin:2px 0 6px"><b>Estimate. Final Monday afternoon.</b> Updated '+esc(F.at)+'.</div>'+
+  '<div class="row sm" style="font-weight:700"><span style="flex:2">Name</span>'+C('Tips')+C('Cash kept/paid')+C('Tipped out in cash')+C('Tips on paycheck')+C('Paycheck')+'</div>';
+ F.rows.forEach(function(r){var tp=r[5]||0;T[0]+=r[1];T[1]+=r[2];T[2]+=r[3];T[3]+=r[4]||0;T[4]+=tp;h+='<div class="row sm" style="border-top:1px solid #0001"><span style="flex:2">'+esc(r[0])+'</span>'+C(md(r[1]))+C(md(r[2]))+C(tp?md(tp):'–')+C(r[3]<0?'−'+md(-r[3]):md(r[3]))+C(md(r[4]||0))+'</div>'});
+ var R2=function(x){return Math.round(x*100)/100};
+ return h+'<div class="row sm" style="border-top:2px solid #0002;font-weight:700"><span style="flex:2">Total</span>'+C(md(R2(T[0])))+C(md(R2(T[1])))+C(md(R2(T[4])))+C(md(R2(T[2])))+C(md(R2(T[3])))+'</div><div class="sm" style="margin-top:6px">Tips on paycheck = tips − cash kept/paid − tipped out in cash (Tip out button) − $5 fee. Paycheck includes wages.</div></div>'}
 /* owner 12/12b: open disputes on the owner home */
 function dispCard(){var D=W().disputes||[];if(!D.length)return '';return '<div class="card" id="disputes" style="border:2px solid var(--o)"><b>⚖️ Disputed amounts ('+D.length+')</b>'+D.map(function(x){
   return '<div style="padding:10px 0;border-top:1px solid #eee"><div class="row"><b>'+esc(x.name)+'</b><span class="sm">'+esc(x.day)+'</span></div>'+
@@ -988,13 +1062,15 @@ function dispGo(id,right,got,app){if(!confirm(right?'Change it to '+md(got)+'? T
 /* 1216a (owner 12/15): Yesterday card on the owner home (no email) */
 function ydayCard(){var y=W().yday;if(!y)return '';var R=function(k,v){return '<div class="row"><span class="k">'+k+'</span><span class="v">'+v+'</span></div>'},L=function(t,x){return x.length?'<div style="margin-top:8px"><b class="sm">'+t+'</b>'+x.map(function(s){return '<div class="sm">• '+s+'</div>'}).join('')+'</div>':''};
  var h='<div class="card" id="ydaycard"><b>Yesterday · '+esc(y.label)+'</b> '+(y.closed?(y.closed.auto?'<span class="chip mid">auto-closed '+esc(y.closed.at)+'</span>':'<span class="chip okc">✓ closed by '+esc(first(y.closed.by))+' '+esc(y.closed.at)+'</span>'):'<span class="chip bad">not closed</span>');
- h+=R('Collected',m(y.collected))+R('Paid out',m(y.paid))+R('Sealed envelope',m(y.sealed))+R('Safe (book)',m(y.safe)+(y.safeNc>0.004?' <span class="sm">incl. '+m(y.safeNc)+' not counted yet</span>':''));
+ h+=R('Collected',m(y.collected))+R('Paid out',m(y.paid))+(y.tipped>0.004?R('Tipped out in cash',m(y.tipped)):'')+R('Sealed envelope',m(y.sealed))+R('Safe (book)',m(y.safe)+(y.safeNc>0.004?' <span class="sm">incl. '+m(y.safeNc)+' not counted yet</span>':''));
  h+=L('Still owes the house',(y.owes||[]).map(function(o){return esc(o.n)+' '+md(o.a)+' (carried to their next shift)'}));
  h+=L('House owes (on the paycheck)',(y.pay||[]).map(function(o){return esc(o.n)+' '+md(o.a)}));
  h+=L('Not finished',(y.unfinished||[]).map(esc));
  h+=L('Check later: cash differences',(y.diffs||[]).map(esc)); /* 1216b */
  h+=L('Stayed past their schedule',(y.stays||[]).map(function(s){var t=Math.floor(s.ov/60),mi=s.ov%60;return esc(s.n)+': '+(t?t+' h ':'')+(mi?mi+' min':'')+' past '+esc(s.sl)+(s.end?' (out '+esc(s.end)+')':'')+' · '+(s.note?'note: '+esc(s.note):'<b style="color:var(--r)">stayed over, no note</b>')}));
  h+=L('Auto clock-outs',(y.auto||[]).map(esc));
+ h+=L('Tip-outs (cash tips, off the paycheck)',(y.tipouts||[]).map(esc)); /* 1217a */
+ h+=L('Cash taken from the safe',(y.safeOut||[]).map(esc)); /* 1217a */
  return h+'</div>'}
 function ownerV(){var w=W(),b=w.bal||{},h=dispCard()+jobsOwner()+billsOwner()+meCard()+ydayCard()+noticesV()+vaCard();
  h+='<div class="card"><div class="row"><b>Today at a glance</b><a href="#" class="sm" onclick="load(true);return false">↻ Refresh</a></div>';
@@ -1015,12 +1091,12 @@ function ownerV(){var w=W(),b=w.bal||{},h=dispCard()+jobsOwner()+billsOwner()+me
  if((w.slip||[]).length){var st=0;w.slip.forEach(function(x){st+=Number(x.amt)||0});h+='<div class="card"><b>Slippage</b> <span class="sm">(only you see this · last 14 days · total '+(st<0?'−':'+')+m(Math.abs(st))+')</span>'+w.slip.map(function(x){return '<div class="row"><span class="sm">'+esc(x.day.slice(5))+' '+esc(x.what==='SHORT'?first(x.other||'')+' handed in less':(x.box||'')+' count')+' · '+esc(first(x.by||''))+'</span><span class="v">'+(Number(x.amt)<0?'−':'+')+m(Math.abs(Number(x.amt)||0))+'</span></div>'}).join('')+'</div>'}
  var SO=w.storeOpen||[];if(SO.length)h+='<div class="card"><b>🛒 Store runs not finished ('+SO.length+')</b><div class="sm">Receipt not saved yet. You or the person who took the money can finish it on any phone.</div>'+SO.map(function(x){return '<div style="padding:8px 0;border-bottom:1px solid #eee"><div class="row"><span>'+esc(first(x.by))+' took '+m(x.amt)+' · '+esc(x.what)+'</span><span class="sm">'+esc(x.at)+'</span></div><button class="btn btn2" style="margin-top:6px;padding:10px" onclick="startStore(1,\''+esc(x.id)+'\')">Finish it (save the receipt)</button></div>'}).join('')+'</div>';
  var SW=w.smallWeek;if(SW)h+='<div class="card"><b>Small drawer/safe differences</b> <span class="sm">(only you see this · this pay week '+esc(SW.wk)+')</span>'+(SW.rows.length?SW.rows.map(function(p){return '<div class="row"><span>'+esc(p.name)+' <span class="sm">'+p.n+(p.n>1?' times':' time')+'</span></span><span class="v">short '+m(p.short)+' · over '+m(p.over)+'</span></div>'}).join('')+'<div class="sm">Drawer $1 to $5 and envelope/safe within $2 (closed automatically). Per person who had it before the count.</div>':'<div class="muted">None this week ✓</div>')+'</div>';
- h+=fcCard();
+ h+=fcCard()+dutyCard()+safeWeekCard(); /* 1217a */
  var G=w.log||[];if(G.length){h+='<div class="card"><b>Today\'s log</b>';G.forEach(function(e){h+='<div style="padding:6px 0;border-bottom:1px solid #f0ebe4"><div class="row"><span>'+esc(gLine(e))+'</span><span class="sm">'+esc(e.at.split(' ').slice(1).join(' '))+'</span></div>'+(e.what==='COUNT'&&e.should!==null?'<div class="sm">counted '+m(e.amt)+' · should be '+m(e.should)+' · off '+m(e.off)+'</div>':'')+'</div>'});h+='</div>'}
  h+=bigB("daysGo()",'📅','Days','Square result, cash handed in or paid, and status',0)+bigB("weekTipsGo('this')",'💰','Weekly Tips','Tips only · this week or last week',0);
  h+=bigB("histGo()",'🧾','Full cash history','Summary, cash log, problems and store runs',0); /* owner 12/12b */
  if(w.lastSummary)h+='<div class="card"><b>Last night\'s summary</b><div class="math">'+esc(w.lastSummary).replace(/\n/g,'<br>')+'</div></div>';
- h+='<p class="muted">If you\'re at the store:</p>'+bigB('go(\'collect\')','💵','Server checkout','Collect cash or pay them from today\'s envelope',checkoutN())+bigB('startStore()','🛒','Store run','',0)+bigB("S.x.so=null;go('safeout')",'🏦','Cash taken out of the safe','Special duty, paying servers, a store run or a bill',0)+bigB('S.x.mgr=1;draw()','📋','Do a manager checklist','Start the day / Take over / Close',0);
+ h+='<p class="muted">If you\'re at the store:</p>'+bigB('go(\'collect\')','💵','Server checkout','Collect cash or pay them from today\'s envelope',checkoutN())+bigB('startStore()','🛒','Store run','',0)+bigB("safeGo()",'🏦','Take cash from the safe','Pay staff · Bill or supplies · Special duty · Deposit or owner pickup · Other',0)+bigB('S.x.mgr=1;draw()','📋','Do a manager checklist','Start the day / Take over / Close',0);
  if(!standalone())h+='<button class="btn gbtn" onclick="inst()">📲 Put this app on my home screen</button>';
  return h}
 /* 1214a: Days list (owners edit, managers read-only) + Weekly Tips (tips only). */
@@ -1044,7 +1120,7 @@ function editDayV(){var p=S.x.ep;if(!isOwner()||!p)return '<button class="back" 
  return '<button class="back" onclick="S.v=\'days\';draw()">‹ Back to Days</button><h2>'+(rec?'Add recovery entry':'Edit saved amount')+'</h2><div class="card pcard '+(k==='collect'?'st-owes':'st-gets')+'"><b>'+esc(p.name)+'</b><div class="muted">'+esc(S.x.dv.label)+'</div><div class="moneyline">'+(k==='collect'?'Cash handed in':'Cash paid to them')+(old===null?': none saved':': '+md(old))+'</div></div>'+(p.owes>0&&p.owed>0?'<label>What are you changing?</label><select id="ek" onchange="S.x.ek=this.value;draw()"><option value="collect"'+(k==='collect'?' selected':'')+'>Cash handed in</option><option value="pay"'+(k==='pay'?' selected':'')+'>Cash paid to them</option></select>':'')+'<label>New amount</label><input id="eamt" inputmode="decimal" placeholder="0.00" value="'+(old===null?'':Number(old).toFixed(2))+'" data-focus><label>Reason (required)</label><input id="ewhy" maxlength="140" placeholder="What happened?" style="font-size:18px"><button class="btn gbtn" id="esave" onclick="editDaySave()">Save '+(rec?'recovery entry':'edit')+' ✓</button><p class="sm">The original entry stays in the audit log. This saves an adjustment; it never overwrites the manager\'s log row.</p>'}
 function editDaySave(){var p=S.x.ep,a=$('eamt').value,w=$('ewhy').value;if(!w||w.trim().length<3){toast('Type the reason.',true);$('ewhy').focus();return}if(a===''||isNaN(Number(a))||Number(a)<0){toast('Type the new amount.',true);$('eamt').focus();return}var k=S.x.ek||'collect';call('wDayEdit',[S.t,p.key,k,a,w],function(r){toast(r&&r.carried?'Saved ✓ Correction carried to this week.':'Saved ✓');daysGo(S.x.dd)})}
 function weekTipsGo(which){S.x.ww=which||'this';S.x.wv=null;S.x.werr=null;go('weektips');call('wWeekTips',[S.t,S.x.ww],function(r){S.x.wv=r;draw()},{quiet:1,fail:function(e){S.x.werr=String(e||'').replace(/^Error:\s*/,'');draw()}})}
-function wtCard(x,owner){var due=x.due>=0,cl=due?'st-gets':'st-owes';return '<div class="card pcard '+cl+'" data-tip="'+esc(x.name)+'"><div class="row"><span class="pn">'+esc(x.name)+'</span><span class="pill '+(due?'p-gets':'p-owes')+'">'+(due?'to be paid ':'cash over ')+md(Math.abs(x.due))+'</span></div><div class="math">18% '+md(x.grat)+' + card tips '+md(x.card)+(x.togo?' + takeout fees '+md(x.togo):'')+'<br>− cash kept '+md(x.kept)+' − house paid '+md(x.paid)+(x.edits?' '+(x.edits>0?'− ':'+ ')+md(Math.abs(x.edits))+' owner edit':'')+' − fee '+md(x.fee)+'<br><b>TIPS TO BE PAID: '+md(x.due)+'</b></div>'+(owner&&x.handle?'<div class="sm" style="margin-top:7px">'+esc(x.handle)+'</div>':'')+'</div>'}
+function wtCard(x,owner){var due=x.due>=0,cl=due?'st-gets':'st-owes';return '<div class="card pcard '+cl+'" data-tip="'+esc(x.name)+'"><div class="row"><span class="pn">'+esc(x.name)+'</span><span class="pill '+(due?'p-gets':'p-owes')+'">'+(due?'to be paid ':'cash over ')+md(Math.abs(x.due))+'</span></div><div class="math">18% '+md(x.grat)+' + card tips '+md(x.card)+(x.togo?' + takeout fees '+md(x.togo):'')+'<br>− cash kept '+md(x.kept)+' − house paid '+md(x.paid)+(x.edits?' '+(x.edits>0?'− ':'+ ')+md(Math.abs(x.edits))+' owner edit':'')+(x.tipped?' − tipped out in cash '+md(x.tipped):'')+' − fee '+md(x.fee)+'<br><b>TIPS TO BE PAID: '+md(x.due)+'</b></div>'+(owner&&x.handle?'<div class="sm" style="margin-top:7px">'+esc(x.handle)+'</div>':'')+'</div>'}
 function weekTipsV(){var r=S.x.wv,w=S.x.ww||'this',h='<button class="back" onclick="home()">‹ Back</button><h2>Weekly Tips</h2><div class="tabs"><button class="'+(w==='this'?'on':'')+'" onclick="weekTipsGo(\'this\')">This week</button><button class="'+(w==='last'?'on':'')+'" onclick="weekTipsGo(\'last\')">Last week</button></div>';
  if(S.x.werr)return h+'<div class="res bad">'+esc(S.x.werr)+'</div>';if(!r)return h+'<p class="muted">Loading…</p>';h+='<p class="muted">'+esc(r.label)+' · Tips only'+(r.at?' · updated '+esc(r.at):'')+'</p>';
  if(r.outside)return h+'<div class="card st-even"><b>Handled outside this app.</b><p class="muted">Weekly Tips starts Monday 12/14. The week ending Sun 12/13 is not included.</p></div>';
@@ -1074,7 +1150,7 @@ function pWhy(p){var m1=/Why: ([^·]+)/.exec(p.note||'');return m1?' · "'+m1[1]
 function pLine(p){return pLine0(p)+pWhy(p)}
 function pRsn(p){var m1=/Note: ([^·]+)/.exec(p.note||'');return m1?' · '+m1[1].trim():''} /* 1216b */
 function pDiff(p){var g=/got ([\d.]+) sq ([\d.]+)/.exec(p.note||''),r1=/Note: ([^·]+)/.exec(p.note||'');return g?first(p.other)+' handed in '+md(Number(g[1]))+', Square said '+md(Number(g[2]))+' · '+first(p.by)+' · note: '+(r1?r1[1].trim():'none'):null}
-function pLine0(p){if(p.what==='ENVAWAY')return first(p.other)+' has today\'s envelope ('+m(p.amt)+'), not here at the take over · '+first(p.by);
+function pLine0(p){if(p.what==='ADVANCE')return first(p.other)+' says the back pay/advance is NOT right: '+first(p.by)+' paid '+m(p.amt)+' from the safe';if(p.what==='TIPOUT')return first(p.other)+' says the tip-out is NOT right: '+first(p.by)+' paid '+m(p.amt)+(/SAFE/.test(p.box)?' from the safe':' from today\'s cash');if(p.what==='ENVAWAY')return first(p.other)+' has today\'s envelope ('+m(p.amt)+'), not here at the take over · '+first(p.by);
  if(p.what==='WRONGAMT')return first(p.other)+': amount disputed'+(p.box?' · '+p.box:'')+(p.should!==null&&p.should!==undefined?' · they say '+m(p.should):'');
 if(p.what==='COUNT')return p.box+(p.off<0?' short ':' over ')+m(Math.abs(p.off))+' · '+first(p.by)+(p.other&&p.other!==p.by?' (before: '+first(p.other)+')':'');
  if(p.what==='SHORT')return pDiff(p)||first(p.other)+' handed in '+m(p.amt)+' less · '+first(p.by)+pRsn(p);
@@ -1099,6 +1175,8 @@ function gLine(e){var by=first(e.by);
  if(e.what==='WANTSCHECK')return first(e.other)+' wanted it on the paycheck';
  if(e.what==='CHECKOUT')return by+' checked out '+first(e.other);
  if(e.what==='ONCEPAY')return by+' paid '+first(e.other)+' '+m(e.amt)+' (owner approved)';
+ if(e.what==='ADVANCE')return by+' paid '+first(e.other)+' '+m(e.amt)+' back pay/advance from the safe';if(e.what==='DUTY')return by+' paid '+e.other+' '+m(e.amt)+' special duty ('+String(e.note||'').split(' · ')[0]+') from the safe';
+ if(e.what==='TIPOUT')return by+' tipped out '+first(e.other)+' '+m(e.amt)+(/SAFE/.test(e.box)?' from the safe':' from today\'s cash'); /* 1217a */
  if(e.what==='JOBASK')return by+' asked '+m(e.amt)+' for '+first(e.other)+' (job: '+e.note+')';
  if(e.what==='JOBOK'||e.what==='JOBNO')return by+(e.what==='JOBOK'?' approved ':' declined ')+m(e.amt)+' for '+first(e.other);
  if(e.what==='MOVE')return by+' moved '+m(e.amt)+': '+e.box;
@@ -1127,6 +1205,7 @@ function gLine(e){var by=first(e.by);
  if(e.what==='REDOFRESH')return by+' redid the fresh start ('+m(e.amt)+' voided)';
  return by+' '+e.what.toLowerCase()+' '+(e.other?first(e.other):'')+' '+(e.note||'')}
 function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.pid})[0];if(!p)return '<button class="back" onclick="S.v=\'home\';draw()">‹ Back</button><p>Already fixed.</p>';
+ if(p.what==='TIPOUT'||p.what==='ADVANCE')return '<button class="back" onclick="S.v=\'home\';draw()">‹ Back</button><h2>Fix this</h2><div class="card"><b>'+esc(pLine(p))+'</b><div class="sm">'+esc(p.at)+'</div></div><label>Note (optional)</label><input id="note" style="font-size:18px" placeholder="Talked to them, it was right"><button class="btn gbtn" onclick="res(\'fixed\')">Resolved</button><div class="sm">Clears it from the list. The tip-out stays recorded as paid (it is off their paycheck). If the amount really was wrong, change it on the pay sheet.</div>'; /* 1217a */
  return '<button class="back" onclick="S.v=\'home\';draw()">‹ Back</button><h2>Fix this</h2><div class="card"><b>'+esc(pLine(p))+'</b><div class="sm">'+esc(p.at)+'</div>'+(p.should!==null?'<div class="math">Counted '+m(p.amt)+'<br>Should be '+m(p.should)+'<br>Off '+m(p.off)+'</div>':'')+'</div>'+
  '<label>Note (optional)</label><input id="note" style="font-size:18px" placeholder="Found it in the safe">'+chkBtns(p)+
  '<button class="btn gbtn" onclick="res(\'fixed\')">Resolved</button><div class="sm">Clears it from the list. No money changes.</div>'+
@@ -1145,7 +1224,7 @@ function res(how){var p0=(W().problems||[]).filter(function(x){return x.id===S.x
  call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612162035',lastChk=0;
+var APPV='202612162048',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -1161,7 +1240,7 @@ var APPV='202612162035',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612162035'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612162048'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
  if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v)&&!S.va)load(false,true,function(){if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v))draw()})}
 var hidAt=0;document.addEventListener('visibilitychange',function(){if(document.hidden){hidAt=Date.now();return}S.x.away=hidAt&&Date.now()-hidAt>180000?1:0;if(S.x.away&&S.x.newV&&!S.f){location.reload();return}lastChk=0;autoFresh()}); // owner 12/4: new version only after 3+ min away, never mid-use
 window.addEventListener('focus',function(){autoFresh()});
