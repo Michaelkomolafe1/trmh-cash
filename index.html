@@ -143,7 +143,7 @@ function load(fresh,quiet,then){S.loadErr=0;call(fresh?'wRefresh':'wState',[S.t]
 function retryV(){return '<div class="card" style="text-align:center"><p class="say">Can\'t connect right now.</p><p class="muted">Check the wifi or your phone signal.</p><div class="card" style="text-align:left"><b>App still not working?</b><div class="say" style="margin-top:6px">Put all server cash in <b>today\'s envelope</b>. Don\'t pay anyone and don\'t do store runs until the app works. Then do it in the app.</div></div><button class="btn" onclick="S.loadErr=0;NAMES?load(false):getNames()">Try again</button></div>'}
 function getNames(){call('appNames',[],function(n){NAMES=n;S.slowNames=0;draw()},{quiet:1,onSlow:function(){if(!NAMES){S.slowNames=1;draw()}},fail:function(){S.loadErr=1;draw()}})}
 function go(v){S.v=v;try{history.pushState({v:v},'')}catch(e){}window.scrollTo(0,0);draw()}
-function home(){S.v='home';S.f=null;S.c=null;S.x.freshKey=null;S.x.focus=null;S.x.diff=0;S.x.pickOther=0;try{history.pushState({v:'home'},'')}catch(e){}window.scrollTo(0,0);if(S.d&&S.d.w){draw();load(false,true)}else load(false,false)}
+function home(){S.v='home';S.f=null;S.c=null;S.x.freshKey=null;S.x.focus=null;S.x.diff=0;S.x.pickOther=0;S.x.pd=null;try{history.pushState({v:'home'},'')}catch(e){}window.scrollTo(0,0);if(S.d&&S.d.w){draw();load(false,true)}else load(false,false)}
 window.addEventListener('popstate',function(){if(S.f){/* stay in the checklist */try{history.pushState({v:S.v},'')}catch(e){}return}S.v='home';draw()});
 try{history.replaceState({v:'home'},'')}catch(e){}
 function draw(){
@@ -393,7 +393,7 @@ var FLOWS={
   {id:'drawer',kind:'count',box:'DRAWER',bt:1,t:'Count the drawer with the bartender',say:function(){var hd=W().holder;if(hd&&hd!==S.me)return CARRY_LINE()+'<span class="sm">✉️ '+esc(first(hd))+' already has today\'s envelope.</span><br><br>Get the bartender. Count every bill and coin in the drawer together. It should be $300.';return CARRY_LINE()+'<span class="sm">✉️ First grab an empty envelope and write <b>'+esc(new Date().toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))+'</b> on it. That\'s <b>today\'s envelope</b>: keep it on you all shift.</span><br><br>Get the bartender. Count every bill and coin in the drawer together. It should be $300.'}},
   {id:'fix',kind:'fix',show:function(){return !!W().fix}},
   /* owner 12/9b: no safe count in the morning checklist; Lisa/Chef use their own 'Count the safe' button any time */
-  {id:'done',kind:'end',act:'open',t:'You\'re open ✓',say:'The drawer goes in the register. Keep <b>today\'s envelope</b> on you.'}],
+  {id:'done',kind:'end',act:'open',t:'You\'re open ✓',say:'The drawer goes in the register. Keep <b>today\'s envelope</b> on you.<br><br><b>Run the card for your own tables. Whoever runs the card gets the tips.</b>'}], /* owner 12/16 (1216b): match Square */
  safe:[
   {id:'fenv',kind:'fenv',show:function(){return !!(W().fresh&&!W().owner)}},
   {id:'fbag',kind:'count',box:'BAG',show:function(){return !!(W().fresh&&!W().owner)},t:'Fresh start: count the safe',say:SAFE_SAY},
@@ -572,9 +572,9 @@ function collectCard(r,inClose){var self=r.name===S.me,k=jq(r.key),w=W();
   if(self)h+=D('n','<b>'+md(left)+'</b> on your paycheck','You can\'t pay yourself.')+'<button class="btn" onclick="checkOut(\''+k+'\')">Check me out ✓</button>';
   else if(left<w.min)h+=D('n','<b>'+md(left)+'</b> on '+fn+'\'s paycheck','Under $'+w.min+' isn\'t paid in cash.')+CO;
   else if(r.gone)h+=D('n','<b>'+md(left)+'</b> on '+fn+'\'s paycheck',fn+' already left'+(r.clockedOut?' ('+esc(r.clockedOut)+')':'')+'. Cash only goes to people who are here.')+CO;
-  else if(inClose){var cg=Math.floor(Math.min(left,cashIn(),r.canGet!==null&&r.canGet!==undefined&&r.canGet!==''?Math.max(0,Number(r.canGet)-Number(r.paid||0)):left));if(cg>=w.min)h+=D('g','Hand '+fn+' <b>'+md(cg)+'</b>','This pays them and checks them out.')+'<button class="btn gbtn" onclick="payGo(\''+k+'\','+cg+',\'ENV\')">Hand '+fn+' '+md(cg)+' ✓</button>';else h+=D('n','<b>'+md(left)+'</b> on '+fn+'\'s paycheck','Not enough cash in today\'s envelope.')+CO}
-  else if(r.payNow>=w.min)h+=D('g','Give '+fn+' <b>'+md(r.payNow)+'</b> cash',(r.payNow<left-0.5?'The other '+md(left-r.payNow)+' goes on the paycheck. ':'')+'From today\'s envelope.')+'<button class="btn gbtn" onclick="payGo(\''+k+'\','+r.payNow+',\'ENV\')">Hand '+fn+' '+md(r.payNow)+' ✓</button><button class="alt" onclick="wantsCheck(\''+k+'\')">'+fn+' wants it on the paycheck</button>';
-  else if(safeGive(r,left)>=w.min){var sg=safeGive(r,left);h+=D('g','Give '+fn+' <b>'+md(sg)+'</b> cash from the safe','Today\'s envelope can\'t cover it.'+(sg<left-0.5?' The other '+md(left-sg)+' goes on the paycheck.':''))+'<button class="btn gbtn" onclick="payGo(\''+k+'\','+sg+',\'BAG\')">Hand '+fn+' '+md(sg)+' from the safe 🔐</button><button class="alt" onclick="wantsCheck(\''+k+'\')">'+fn+' wants it on the paycheck</button>'}
+  else if(inClose){var cg=Math.floor(Math.min(left,cashIn(),r.canGet!==null&&r.canGet!==undefined&&r.canGet!==''?Math.max(0,Number(r.canGet)-Number(r.paid||0)):left));if(cg>=w.min)h+=D('g','Hand '+fn+' <b>'+md(cg)+'</b>','This pays them and checks them out.')+'<button class="btn gbtn" onclick="payGo(\''+k+'\','+cg+',\'ENV\')">Hand '+fn+' '+md(cg)+' ✓</button>'+pdLink(r,'ENV');else h+=D('n','<b>'+md(left)+'</b> on '+fn+'\'s paycheck','Not enough cash in today\'s envelope.')+CO}
+  else if(r.payNow>=w.min)h+=D('g','Give '+fn+' <b>'+md(r.payNow)+'</b> cash',(r.payNow<left-0.5?'The other '+md(left-r.payNow)+' goes on the paycheck. ':'')+'From today\'s envelope.')+'<button class="btn gbtn" onclick="payGo(\''+k+'\','+r.payNow+',\'ENV\')">Hand '+fn+' '+md(r.payNow)+' ✓</button><button class="alt" onclick="wantsCheck(\''+k+'\')">'+fn+' wants it on the paycheck</button>'+pdLink(r,'ENV');
+  else if(safeGive(r,left)>=w.min){var sg=safeGive(r,left);h+=D('g','Give '+fn+' <b>'+md(sg)+'</b> cash from the safe','Today\'s envelope can\'t cover it.'+(sg<left-0.5?' The other '+md(left-sg)+' goes on the paycheck.':''))+'<button class="btn gbtn" onclick="payGo(\''+k+'\','+sg+',\'BAG\')">Hand '+fn+' '+md(sg)+' from the safe 🔐</button><button class="alt" onclick="wantsCheck(\''+k+'\')">'+fn+' wants it on the paycheck</button>'+pdLink(r,'BAG')}
   else h+=D('n','<b>'+md(left)+'</b> on '+fn+'\'s paycheck','Not enough cash in the envelope right now.')+CO;
  } else h+=D('n','Nothing to hand over','')+'<button class="btn" onclick="checkOut(\''+k+'\')">Check out ✓ (nothing to hand over)</button>';
  return h+(r.tips!==null&&r.tips!==undefined?'<details class="more"><summary>See the math (same as their shift report)</summary>'+mathBox(r)+'</details>':'')+cantOut(r)+'</div>'}
@@ -664,7 +664,7 @@ function srBox(r){var t=function(n,c){var d=Math.round((n-c)*100)/100;return d<0
  if(r.sr)h+=blk(r.shifts&&r.shifts.length>1?'Whole day':'Today',r.sr[0],r.sr[1]);
  else if(r.tips!==null&&r.tips!==undefined)h+=blk('Today',r.tips-Number(r.togo||0),r.cash);
  if(r.sr&&r.tips!==null&&r.tips!==undefined){var tg=Number(r.togo||0),srD=r.sr[0]-r.sr[1],appD=r.tips-r.cash,oth=Math.round((appD-srD-tg)*100)/100;
-  if(tg>=0.01||Math.abs(oth)>=0.01){h+='<div style="margin-top:8px"><b>The app also adds</b>';if(tg>=0.01)h+=R('+ Takeout Fees (theirs)',m(tg));if(Math.abs(oth)>=0.01)h+=R((oth>0?'+ ':'− ')+'Tables opened by one person, paid by another',m(Math.abs(oth)));h+='</div>'}}
+  if(tg>=0.01||Math.abs(oth)>=0.01){h+='<div style="margin-top:8px"><b>The app also adds</b>';if(tg>=0.01)h+=R('+ Takeout Fees (theirs)',m(tg));if(Math.abs(oth)>=0.01)h+=R((oth>0?'+ ':'− ')+'Tables opened by one person, paid by another (before 12/17)',m(Math.abs(oth)));h+='</div>'}}
  var owes=r.got!==null?r.stillOwes:r.owes,left=Math.round((r.owed-Number(r.paid||0))*100)/100;
  return h+R('<b>App amount</b> <span class="sm">(rounded)</span>','<b>'+(owes>0?'Owes house '+md(owes):left>=1?'House pays '+md(left):'Even')+'</b>',1)+'</div>'}
 function shiftsBox(r){var L=r.today&&r.shifts;if(!L||L.length<2)return '';var t=function(d){return d>0?'Owes house '+md(d):d<0?'House pays '+md(-d):'Even'};
@@ -683,15 +683,14 @@ function mathBox(r){if(r.tips===null||r.tips===undefined)return '';var tg=Number
    t+=R('+ Sales that got the 18%',m(base))+R('= About their Sales (Items)',m(tot),1)+'<div class="sm">Only <b>'+m(base)+'</b> × 18% = <b>'+m(r.grat)+'</b>. The checks above got no 18%, so Sales × 18% comes out '+m(Math.round((tot*0.18-r.grat)*100)/100)+' higher.</div>'}
   else t+='<div class="sm">Every paid check had the 18%: '+m(base)+' × 18% = '+m(r.grat)+' ✓. If their report\'s Sales is higher, a comped or open check is the difference.</div>';
   return t+'</div>'})()+'</div></div>'}
-var HOWTO='<details class="more"><summary>How is this worked out?</summary><p class="sm">From the server\'s shift report: <b>Non-cash tips − Cash sales</b>, rounded to the dollar (49¢ down, 50¢ up).<br>Non-cash tips already has their 18% and card tips in it. <b>Don\'t add the Service charges line</b> (it has the 3% card fee, which is the restaurant\'s).<br>Below zero = they pay the house. Above zero = the house pays them at close.</p></details>';
+var HOWTO='<details class="more"><summary>How is this worked out?</summary><p class="sm">From the server\'s shift report: <b>Non-cash tips − Cash sales</b>, rounded to the dollar (49¢ down, 50¢ up).<br>Non-cash tips already has their 18% and card tips in it. <b>Don\'t add the Service charges line</b> (it has the 3% card fee, which is the restaurant\'s).<br>Below zero = they pay the house. Above zero = the house pays them at close.<br><b>Whoever runs the card gets the tips.</b> (Same as Square\'s shift report, from 12/17.)</p></details>';
 function oneV(){var r=rows().filter(function(x){return x.key===S.x.key})[0];if(!r)return '<button class="back" onclick="S.v=S.x.ret;draw()">‹ Back</button>';
  if(!S.x.cres)freshFor(S.x.key);
  var amt=r.got!==null?r.stillOwes:r.owes,h='<button class="back" onclick="S.v=S.x.ret;draw()">‹ Back</button>';
  if(S.x.cres){var c=S.x.cres;
   h+='<h2>Show '+esc(first(c.who))+' this</h2><div class="show"><div class="pn">'+esc(c.who)+'</div><div class="math">Square says you owe: <b>'+m(S.x.before)+'</b><br>You handed in: <b>'+m(S.x.handed)+'</b><br>'+(c.short&&c.rec?'Saved ✓':c.short?'You still owe: <b>'+m(c.short)+'</b> (carries to your next shift)':(c.over?'That\'s <b>'+m(c.over)+'</b> more than Square says (saved and reported)':'All settled ✓'))+'</div></div>'+
    (S.x.okd?'':'<p class="say">'+esc(first(c.who))+', is this right?</p><div class="half"><button class="btn gbtn" onclick="okd(1)">Yes ✓</button><button class="btn btn2" onclick="okd(0)">No</button></div>')+
-   (c.short&&c.pid&&!c.rec?whyV('SERVER',-1,c.pid):'')+
-   '<p class="say">Put the cash in <b>today\'s envelope</b>.</p><button class="btn" onclick="S.x.cres=null;S.x.okd=0;S.v=S.x.ret;load(false)">Done</button>';
+   '<p class="say">Put the cash in <b>today\'s envelope</b>.</p><button class="btn" id="cdone" onclick="S.x.cres=null;S.x.okd=0;S.v=S.x.ret;load(false)">Done</button>'; /* 1216b: no reason list */
   return h}
  if(r.got!==null&&!(amt>0)){var fn1=esc(first(r.name));h+='<h2>'+fn1+': saved ✓</h2><div class="res okc" id="lostok">Saved ✓ '+fn1+'\'s '+md(r.got)+' is in today\'s envelope.</div>';
   if(S.x.lostC===r.key)h+='<p class="say">'+fn1+', you handed in <b>'+md(r.got)+'</b>. Is this right?</p><div class="half"><button class="btn gbtn" onclick="okdKey(1)">Yes ✓</button><button class="btn btn2" onclick="okdKey(0)">No</button></div>';
@@ -699,15 +698,14 @@ function oneV(){var r=rows().filter(function(x){return x.key===S.x.key})[0];if(!
  if(needOpenCash())return h+'<h2>Collect from '+esc(first(r.name))+'</h2>'+openGate();
  h+=autoLine();
  h+='<h2>Collect from '+esc(first(r.name))+'</h2>'+(r.got===null?mathBox(r):'')+'<p class="say"><b>'+esc(first(r.name))+'</b> hands you <b>'+md(amt)+'</b>.<br>Count it in front of them.</p>'+finalLine(r)+fresh();
- if(S.x.try===2)h+='<div class="res mid">That\'s '+(S.x.over?m(S.x.over)+' more':m(S.x.short)+' less')+' than Square says. Count it one more time.</div>';
  var ra=Math.round(amt);
- if(S.x.try===2||S.x.diff)h+='<label>How much did they give you?</label><input id="amt" inputmode="decimal" placeholder="0.00" data-focus><button class="btn gbtn" onclick="saveCollect()">Save</button>';
+ if(S.x.diff)h+='<label>How much did they give you?</label><input id="amt" inputmode="decimal" placeholder="0.00" data-focus><input id="cnote" style="margin-top:8px" placeholder="Add a note (optional)"><button class="btn gbtn" onclick="saveCollect()">Save</button>';
  else h+='<button class="btn gbtn" style="font-size:22px;padding:20px" onclick="saveCollect('+ra+')">Got '+md(ra)+' ✓</button><button class="link" onclick="S.x.diff=1;draw()">They gave a different amount</button>';
  h+='<button class="link" onclick="wrongAmt()">Square\'s amount looks wrong</button>';
  if(!S.x.solo)h+='<button class="btn btn2" style="margin-top:14px" onclick="mark(\'left\',\''+jq(r.key)+'\')">Can\'t collect now ▶ next person</button>';
  return h}
-function saveCollect(fixed){var v=fixed!==undefined?String(fixed):$('amt').value;S.x.diff=0;if(v===''){toast('Type how much they gave you',true);return}S.x.handed=Number(v);var r0=rows().filter(function(x){return x.key===S.x.key})[0];S.x.before=r0.got!==null?r0.stillOwes:r0.owes;
- call('wCollect',[S.t,S.x.key,v,S.x.try,!!S.x.solo,!!S.x.atClose],function(r){if(r.again){S.x.try=2;S.x.short=r.short;S.x.over=r.over;draw();return}S.x.lostC=null;S.x.cres=r;S.x.okd=0;if(r.autoHolder)toast('You have today\'s envelope now. Keep it on you.');draw()},{state:1,fail:function(e){if(/No signal/.test(e))S.x.lostC=S.x.key}})}
+function saveCollect(fixed){var v=fixed!==undefined?String(fixed):String($('amt').value||'').trim(),a0=Number(v.replace(/[$,\s]/g,''));if(v===''||isNaN(a0)){toast('Type how much they gave you',true);return}if(a0<=0){toast('Nothing handed in? Tap Can\'t collect now.',true);return}var cn=fixed!==undefined?'':String(($('cnote')||{}).value||'').trim();S.x.diff=0;S.x.handed=a0;var r0=rows().filter(function(x){return x.key===S.x.key})[0];S.x.before=r0.got!==null?r0.stillOwes:r0.owes;
+ call('wCollect',[S.t,S.x.key,v,2,!!S.x.solo,!!S.x.atClose,false,cn],function(r){S.x.lostC=null;S.x.cres=r;S.x.okd=0;if(r.autoHolder)toast('You have today\'s envelope now. Keep it on you.');draw()},{state:1,fail:function(e){if(/No signal/.test(e))S.x.lostC=S.x.key}})}
 /* 12/14 lost reply: the collect was saved but the phone never heard back. Show Saved + the server's 'is this right?' (found by person, not by row id) */
 function okdKey(y){call('wDo',[S.t,'ok',{key:S.x.key,what:'COLLECT',yes:y}],function(){S.x.lostC=null;S.x.okd=0;toast(y?'Thanks ✓ Put it in today\'s envelope.':'Saved and reported.',!y);S.v=S.x.ret;load(false,true);draw()})}
 function okd(y){var c=S.x.cres;call('wDo',[S.t,'ok',{id:c.cid,yes:y}],function(){S.x.okd=1;if(y&&!c.short&&!c.over){toast(c.handTo!=null&&c.handTo!==undefined?'Recorded by you ✓ Hand the cash to '+(c.handTo?first(c.handTo):'whoever has today\'s envelope')+' for today\'s envelope.':'Put it in today\'s envelope ✓');S.x.cres=null;S.x.okd=0;S.v=S.x.ret;load(false,true);draw();return}toast(y?'Thanks ✓':'Saved and reported.');draw()})}
@@ -749,10 +747,29 @@ function payV(){var L=payList(),bag=cashIn(),h='<h2>Pay people</h2>'+(W().owner?
   if(p.done)h+='<div class="chip '+(/Paid/.test(p.msg)?'okc':'mid')+'">'+esc(p.msg)+(/Paid/.test(p.msg)&&p.left>=0.01?' · '+m(p.left)+' on paycheck':'')+'</div>';
   if(r.tips!==null&&r.tips!==undefined&&!r.paid)h+='<div class="sm">Shift report: Non-cash tips '+m(r.tips)+' − Cash sales '+m(r.cash)+' = '+m(Math.round((r.tips-r.cash)*100)/100)+'</div>';
   if(!p.done&&r.gone){h+='<div class="chip mid">Left'+(r.clockedOut?' at '+esc(r.clockedOut):'')+'. No cash: it goes on the paycheck.</div></div>';return}
-  if(!p.done){open++;var pf=esc(first(r.name));h+='<div class="do g">Give '+pf+' <b>'+md(p.give)+'</b> cash</div>'+(Math.round(p.left)-p.give>=1?'<div class="dsub">The other '+md(Math.round(p.left)-p.give)+' goes on the paycheck.</div>':'')+'<button class="btn gbtn" onclick="payGo(\''+jq(r.key)+'\','+p.give+',\''+(p.src||'ENV')+'\')">Hand '+pf+' '+md(p.give)+(p.src==='BAG'?' from the safe 🔐':' ✓')+'</button><div class="half"><button class="btn btn2" onclick="notHere(\''+jq(r.key)+'\')">'+pf+' isn\'t here</button><button class="btn btn2" onclick="wantsCheck(\''+jq(r.key)+'\')">Wants it on paycheck</button></div>'}
+  if(!p.done){open++;var pf=esc(first(r.name));h+='<div class="do g">Give '+pf+' <b>'+md(p.give)+'</b> cash</div>'+(Math.round(p.left)-p.give>=1?'<div class="dsub">The other '+md(Math.round(p.left)-p.give)+' goes on the paycheck.</div>':'')+'<button class="btn gbtn" onclick="payGo(\''+jq(r.key)+'\','+p.give+',\''+(p.src||'ENV')+'\')">Hand '+pf+' '+md(p.give)+(p.src==='BAG'?' from the safe 🔐':' ✓')+'</button><div class="half"><button class="btn btn2" onclick="notHere(\''+jq(r.key)+'\')">'+pf+' isn\'t here</button><button class="btn btn2" onclick="wantsCheck(\''+jq(r.key)+'\')">Wants it on paycheck</button></div>'+pdLink(r,p.src||'ENV')}
   h+='</div>'});
  return h+'<button class="btn" '+(open?'disabled':'')+' onclick="next()">Next</button>'+(open?'<p class="sm">Tap one button for everyone above.</p>':'')}
-function payGo(key,amt,src){var r=rows().filter(function(x){return x.key===key})[0]||{name:''},p0=Number(r.paid||0);call('wPay',[S.t,key,amt,src||'ENV'],function(x){S.x.lostP=null;S.x.gotQ=S.x.gotQ||[];S.x.gotQ.push({id:x&&x.id,key:key,name:r.name,amt:amt});draw()},{state:1,fail:function(e){if(/No signal/.test(e))S.x.lostP={key:key,name:r.name,amt:amt,paid0:p0}}})}
+/* owner 12/16 (1216b): 'Gave a different amount' on every pay card. More than $0, up to what's left. Over the envelope: warned once. One optional note. */
+function pdLink(r,src){return S.x.pd&&S.x.pd.key===r.key?pdBox(r):'<button class="link pdl" onclick="pdOpen(\''+jq(r.key)+'\',\''+src+'\')">Gave a different amount</button>'}
+function pdOpen(k,src){S.x.pd={key:k,src:src};draw()}
+function pdLeft(r){return Math.round((Number(r.owed||0)-Number(r.paid||0))*100)/100}
+function pdBox(r){var p=S.x.pd,fn=esc(first(r.name)),left=pdLeft(r),wn=p.warn!==undefined&&p.warn!==null;
+ return '<div class="card" id="pdbox" style="background:var(--bg);margin-top:8px"><label>How much did you hand them?</label><input id="pamt" inputmode="decimal" placeholder="0.00" value="'+esc(p.v||'')+'" data-focus>'+
+ '<div class="sm" style="margin-top:6px">'+fn+' is owed '+md(left)+'. Hand less? The rest is paid at close if there\'s cash, or on the paycheck.</div>'+
+ '<input id="pnote" style="margin-top:8px" placeholder="Add a note (optional)" value="'+esc(p.n||'')+'">'+
+ (wn?'<div class="res mid" id="pdwarn">Envelope only shows '+md(p.warn)+', are you sure?</div>':'')+
+ '<button class="btn gbtn" id="pdsave" onclick="pdSave()">'+(wn?'Yes, I handed it ✓':'Save')+'</button><button class="link" onclick="S.x.pd=null;draw()">Cancel</button></div>'}
+function pdKeep(){var p=S.x.pd;if(!p)return;if($('pamt'))p.v=$('pamt').value;if($('pnote'))p.n=$('pnote').value}
+function pdSave(){pdKeep();var p=S.x.pd,r=p&&rows().filter(function(x){return x.key===p.key})[0];if(!r)return;
+ var v=String(p.v||'').trim(),a=Number(v.replace(/[$,\s]/g,'')),fn=first(r.name),left=pdLeft(r),n=String(p.n||'').trim();
+ if(v===''||isNaN(a)||a<=0){toast('Type how much you handed '+fn+' (more than $0)',true);return}
+ a=Math.round(a*100)/100;
+ if(a>left+0.004){toast(fn+' is only owed '+md(left)+'. Type '+md(left)+' or less.',true);return}
+ var w=W(),av=p.src==='BAG'?Math.max(0,Math.floor(w.safeCash||0)):(w.envFree!==undefined||w.env!==undefined?cashIn():(r.payNow>0&&r.payNow<left-0.5?r.payNow:left)); /* managers never get the envelope total: what the card already offers (payNow) is the envelope's limit */
+ if(a>av+0.004){if(p.src==='BAG'){toast('The safe only shows '+md(av)+'.',true);return}if(p.warnA!==a){p.warn=av;p.warnA=a;draw();return}}else p.warn=null;
+ payGo(p.key,a,p.src,{diff:1,note:n})}
+function payGo(key,amt,src,opt){var r=rows().filter(function(x){return x.key===key})[0]||{name:''},p0=Number(r.paid||0);call('wPay',[S.t,key,amt,src||'ENV'].concat(opt?[opt]:[]),function(x){S.x.lostP=null;if(opt){S.x.pd=null;var lf=Math.round((Number(r.owed||0)-p0-amt)*100)/100;toast(lf>=1?'Saved. '+first(r.name)+' is still owed '+md(lf)+': paid at close if there\'s cash, or on the paycheck.':'Saved ✓')}S.x.gotQ=S.x.gotQ||[];S.x.gotQ.push({id:x&&x.id,key:key,name:r.name,amt:amt});draw()},{state:1,fail:function(e){if(/No signal/.test(e))S.x.lostP={key:key,name:r.name,amt:amt,paid0:p0}}})}
 /* 12/14 lost reply on a payout: once the refreshed numbers show it was saved, still ask 'did you get it?' */
 function chkLost(){var p=S.x.lostP;if(!p||!S.d)return;var r=rows().filter(function(x){return x.key===p.key})[0];if(r&&Number(r.paid||0)>=p.paid0+p.amt-0.01){S.x.lostP=null;S.x.gotQ=S.x.gotQ||[];S.x.gotQ.push({key:p.key,name:p.name,amt:p.amt,lost:1})}}
 function gotLater(i){S.x.gotQ[i].done=1;toast('OK. Ask them next time you see them.');draw()}
@@ -768,7 +785,7 @@ function earlyCard(r){var w=W(),left=Math.round((r.owed-Number(r.paid||0))*100)/
  if(r.name===S.me)return h+'<div class="muted">You can\'t pay yourself. It goes on your paycheck.</div></div>';
  if(left<w.min)return h+'<div class="chip mid">Under $'+w.min+'. Goes on their paycheck.</div></div>';
  if(!r.clockedOut)return h+'<div class="muted">Pay them after they clock out (or at close).</div></div>';
- if(r.payNow>=w.min)h+='<div class="half"><button class="btn gbtn" onclick="payGo(\''+k+'\','+r.payNow+',\'ENV\')">Paid '+md(r.payNow)+'</button><button class="btn btn2" onclick="wantsCheck(\''+k+'\')">Wants paycheck</button></div>'+(r.payNow<left-0.5?'<div class="sm">Hand '+md(r.payNow)+' now. The rest is paid at close if there\'s cash, or goes on their paycheck.</div>':'');
+ if(r.payNow>=w.min)h+='<div class="half"><button class="btn gbtn" onclick="payGo(\''+k+'\','+r.payNow+',\'ENV\')">Paid '+md(r.payNow)+'</button><button class="btn btn2" onclick="wantsCheck(\''+k+'\')">Wants paycheck</button></div>'+(r.payNow<left-0.5?'<div class="sm">Hand '+md(r.payNow)+' now. The rest is paid at close if there\'s cash, or goes on their paycheck.</div>':'')+pdLink(r,'ENV');
  else h+='<div class="chip mid">Not enough cash in today\'s envelope yet. Pay at close, or it goes on their paycheck.</div><button class="btn btn2" onclick="wantsCheck(\''+k+'\')">Wants it on paycheck</button>';
  return h+'</div>'}
 function sealV(carry){var w=W(),e=Math.max(0,carry?(S.x.carryAmt||0):(w.env||0)),d=new Date().toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'});
@@ -975,6 +992,7 @@ function ydayCard(){var y=W().yday;if(!y)return '';var R=function(k,v){return '<
  h+=L('Still owes the house',(y.owes||[]).map(function(o){return esc(o.n)+' '+md(o.a)+' (carried to their next shift)'}));
  h+=L('House owes (on the paycheck)',(y.pay||[]).map(function(o){return esc(o.n)+' '+md(o.a)}));
  h+=L('Not finished',(y.unfinished||[]).map(esc));
+ h+=L('Check later: cash differences',(y.diffs||[]).map(esc)); /* 1216b */
  h+=L('Stayed past their schedule',(y.stays||[]).map(function(s){var t=Math.floor(s.ov/60),mi=s.ov%60;return esc(s.n)+': '+(t?t+' h ':'')+(mi?mi+' min':'')+' past '+esc(s.sl)+(s.end?' (out '+esc(s.end)+')':'')+' · '+(s.note?'note: '+esc(s.note):'<b style="color:var(--r)">stayed over, no note</b>')}));
  h+=L('Auto clock-outs',(y.auto||[]).map(esc));
  return h+'</div>'}
@@ -1054,11 +1072,15 @@ function histV(){if(!isOwner())return '<button class="back" onclick="home()">‹
 var WHERE={'close / collect':'closing: collecting','close / bag':'closing: counting the bag','close / pay':'closing: paying people','close / put':'closing: putting away','open / drawer':'morning: drawer count','open / ybag':'morning: SAFE CASH bag count','collect':'collecting cash','store':'store run','home':'home screen'};
 function pWhy(p){var m1=/Why: ([^·]+)/.exec(p.note||'');return m1?' · "'+m1[1].trim()+'"':''}
 function pLine(p){return pLine0(p)+pWhy(p)}
+function pRsn(p){var m1=/Note: ([^·]+)/.exec(p.note||'');return m1?' · '+m1[1].trim():''} /* 1216b */
+function pDiff(p){var g=/got ([\d.]+) sq ([\d.]+)/.exec(p.note||''),r1=/Note: ([^·]+)/.exec(p.note||'');return g?first(p.other)+' handed in '+md(Number(g[1]))+', Square said '+md(Number(g[2]))+' · '+first(p.by)+' · note: '+(r1?r1[1].trim():'none'):null}
 function pLine0(p){if(p.what==='ENVAWAY')return first(p.other)+' has today\'s envelope ('+m(p.amt)+'), not here at the take over · '+first(p.by);
  if(p.what==='WRONGAMT')return first(p.other)+': amount disputed'+(p.box?' · '+p.box:'')+(p.should!==null&&p.should!==undefined?' · they say '+m(p.should):'');
 if(p.what==='COUNT')return p.box+(p.off<0?' short ':' over ')+m(Math.abs(p.off))+' · '+first(p.by)+(p.other&&p.other!==p.by?' (before: '+first(p.other)+')':'');
- if(p.what==='SHORT')return first(p.other)+' handed in '+m(p.amt)+' less · '+first(p.by);
- if(p.what==='OVER')return first(p.by)+' collected '+m(p.amt)+' extra from '+first(p.other);
+ if(p.what==='SHORT')return pDiff(p)||first(p.other)+' handed in '+m(p.amt)+' less · '+first(p.by)+pRsn(p);
+ if(p.what==='OVER')return pDiff(p)||first(p.by)+' collected '+m(p.amt)+' extra from '+first(p.other)+pRsn(p);
+ if(p.what==='PAYPART'){var r2=/Note: ([^·]+)/.exec(p.note||'');return String(p.note||'').split(' · ')[1]+' · note: '+(r2?r2[1].trim():'none')}
+ if(p.what==='ADJUST'&&/^pay over envelope · /.test(p.note||''))return String(p.note).split(' · ').slice(1).join(' · ');
  if(p.what==='LEFT')return first(p.other)+' left without paying '+m(p.amt);
  if(p.what==='OPENENV')return 'Envelope sealed by '+first(p.other)+': written '+m(p.should)+', counted '+m(p.amt)+' · '+first(p.by);
  if(p.what==='NOTREADY')return first(p.other)+': Square report not ready';
@@ -1106,16 +1128,24 @@ function gLine(e){var by=first(e.by);
  return by+' '+e.what.toLowerCase()+' '+(e.other?first(e.other):'')+' '+(e.note||'')}
 function fixpV(){var p=(W().problems||[]).filter(function(x){return x.id===S.x.pid})[0];if(!p)return '<button class="back" onclick="S.v=\'home\';draw()">‹ Back</button><p>Already fixed.</p>';
  return '<button class="back" onclick="S.v=\'home\';draw()">‹ Back</button><h2>Fix this</h2><div class="card"><b>'+esc(pLine(p))+'</b><div class="sm">'+esc(p.at)+'</div>'+(p.should!==null?'<div class="math">Counted '+m(p.amt)+'<br>Should be '+m(p.should)+'<br>Off '+m(p.off)+'</div>':'')+'</div>'+
- '<label>Note (optional)</label><input id="note" style="font-size:18px" placeholder="Found it in the safe">'+
+ '<label>Note (optional)</label><input id="note" style="font-size:18px" placeholder="Found it in the safe">'+chkBtns(p)+
  '<button class="btn gbtn" onclick="res(\'fixed\')">Resolved</button><div class="sm">Clears it from the list. No money changes.</div>'+
- (/^(SHORT|LEFT|NOTREADY|WRONGAMT)$/.test(p.what)?'<button class="btn btn2" onclick="res(\'forgive\')">Forgive it</button><div class="sm">They no longer owe it. It stops showing on the collect list.</div>':'<button class="btn btn2" onclick="res(\'forgive\')">Forgive it</button><div class="sm">'+(p.what==='OVER'?'Extra cash: nobody owes anything. The extra stays in the cash and this closes.':'Nobody owes it. The gap is written off.')+'</div>')+
+ (/^(PAYPART|ADJUST)$/.test(p.what)?'<div class="sm">'+(p.what==='PAYPART'?'What\'s still owed is paid at close or on the paycheck by itself. Resolved only clears this line.':'The app already follows the counted envelope.')+'</div>':/^(SHORT|LEFT|NOTREADY|WRONGAMT)$/.test(p.what)?'<button class="btn btn2" onclick="res(\'forgive\')">Forgive it</button><div class="sm">They no longer owe it. It stops showing on the collect list.</div>':'<button class="btn btn2" onclick="res(\'forgive\')">Forgive it</button><div class="sm">'+(p.what==='OVER'?'Extra cash: nobody owes anything. The extra stays in the cash and this closes.':'Nobody owes it. The gap is written off.')+'</div>')+
  (/^(COUNT|STUCK|OVER)$/.test(p.what)?'':'<p class="muted">A server\'s shortage gets paid back through Collect cash.</p><!--')+'<label>Money turned up? Where is it now?</label><select id="box"><option value="DRAWER">Drawer</option><option value="BAG">SAFE CASH bag</option><option value="TOMORROW">TOMORROW envelope</option></select><input id="famt" inputmode="decimal" placeholder="Amount found" style="margin-top:8px"><button class="btn btn2" onclick="res(\'found\')">Add the money back</button>'+(/^(COUNT|STUCK|OVER)$/.test(p.what)?'':'-->')}
+/* owner 12/16 (1216b) 'Check later': mark a hand-in difference checked, using the existing forgive / resolve paths */
+function chkBtns(p){if(!/^(SHORT|OVER)$/.test(p.what))return '';var sh=p.what==='SHORT';
+ return '<div class="card" id="chkbox"><b>Checked it?</b>'+
+ '<button class="btn gbtn" onclick="chkRes(\''+(sh?'forgive':'fixed')+'\',\'Checked: Square was wrong\')">Checked: Square was wrong</button><div class="sm">'+(sh?'They don\'t owe the '+m(p.amt)+'. It stops showing on the collect list.':'The extra stays in the cash. Nobody owes anything.')+'</div>'+
+ (sh?'<button class="btn btn2" onclick="chkRes(\'fixed\',\'Checked: server owes\')">Checked: server owes</button><div class="sm">They still owe '+m(p.amt)+'. It is collected at their next checkout (never taken off pay).</div>':'')+
+ '<button class="btn btn2" onclick="chkRes(\'fixed\',\'Checked: OK\')">Checked: OK</button></div>'}
+function chkRes(how,lbl){var n=String(($('note')||{}).value||'').trim();if(how==='forgive'&&!confirm('Square was wrong: write off what they still owe?\nIt is NOT collected and NOT taken from pay.'))return;
+ call('wResolve',[S.t,S.x.pid,how,0,'',lbl+(n?' · '+n:'')],function(){toast('Checked ✓');S.v='home';draw()},{state:1})}
 function res(how){var p0=(W().problems||[]).filter(function(x){return x.id===S.x.pid})[0]||{};
  if(how==='forgive'&&!confirm(/^(SHORT|LEFT|NOTREADY|WRONGAMT)$/.test(p0.what)?'Write off '+m(p0.amt)+' '+first(p0.other)+' owes?\nIt is NOT collected and NOT taken from pay.':p0.what==='OVER'?'Close this? The extra '+m(p0.amt)+' stays in the cash. Nobody owes anything.':'Write this off? Nobody owes it.'))return;
  call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612152318',lastChk=0;
+var APPV='202612162035',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -1131,7 +1161,7 @@ var APPV='202612152318',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612152318'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612162035'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
  if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v)&&!S.va)load(false,true,function(){if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v))draw()})}
 var hidAt=0;document.addEventListener('visibilitychange',function(){if(document.hidden){hidAt=Date.now();return}S.x.away=hidAt&&Date.now()-hidAt>180000?1:0;if(S.x.away&&S.x.newV&&!S.f){location.reload();return}lastChk=0;autoFresh()}); // owner 12/4: new version only after 3+ min away, never mid-use
 window.addEventListener('focus',function(){autoFresh()});
