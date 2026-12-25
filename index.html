@@ -128,7 +128,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;rep('
 function call(fn,args,ok,o){o=o||{};if(S.va){if(fn==='wState'||fn==='wRefresh'){fn='wState';args=[S.t,S.va];o.state=false}else if(fn!=='appNames'){toast('View only. You are looking as '+first(S.va)+'.',true);return}}if((fn==='wState'||fn==='wRefresh')&&S.d&&S.d.w)o.quiet=true; /* owner 12/4: show what we have, refresh in the background */if(!o.quiet)busy(true);
  var t0=Date.now(),slowSent=0,gen=0,cur=null,slowT=null,armSlow=function(){clearTimeout(slowT);slowT=setTimeout(function(){slowSent=1;rep('slow: '+fn+' still waiting after '+Math.round((Date.now()-t0)/1000)+' s'+(o.quiet?' (background)':''),Date.now()-t0);if(o.onSlow)o.onSlow()},SLOWMS)};armSlow();
  var fin=function(){clearTimeout(slowT);if(slowSent)rep('slow: '+fn+' finished after '+Math.round((Date.now()-t0)/1000)+' s',Date.now()-t0);repFlush()};
- var rd=/^(wState|wRefresh|appNames|appLogin|wDayView|wDays|wWeekTips|wTipList)$/.test(fn),tries=rd?3:2,ik=rd?'':fn+'|'+JSON.stringify((args||[]).slice(1)),RP={};try{RP=JSON.parse(localStorage.getItem('trmh_rid')||'{}')}catch(e){}
+ var rd=/^(wState|wRefresh|appNames|appLogin|wDayView|wDays|wWeekTips|wTipList|wGiveList)$/.test(fn),tries=rd?3:2,ik=rd?'':fn+'|'+JSON.stringify((args||[]).slice(1)),RP={};try{RP=JSON.parse(localStorage.getItem('trmh_rid')||'{}')}catch(e){}
  var rid=rd?'':(RP[ik]||(Date.now().toString(36)+Math.random().toString(36).slice(2,8)));if(!rd){RP[ik]=rid;try{localStorage.setItem('trmh_rid',JSON.stringify(RP))}catch(e){}}
  var ridDone=function(){if(rd)return;try{var P=JSON.parse(localStorage.getItem('trmh_rid')||'{}');delete P[ik];localStorage.setItem('trmh_rid',JSON.stringify(P))}catch(e){}};
  if(!o.quiet)BUSYTRY=function(){if(rd){/* read: start a fresh try, ignore the stuck one */var a=cur;tries=3;busy(true);BUSYTRY=BT;armSlow();go1();try{if(a)a.abort()}catch(e){}}
@@ -152,12 +152,12 @@ function draw(){
  $('who').textContent=first(S.me);hb.style.display='';
  if(S.va){hb.textContent='Exit view';hb.onclick=exitVa}else if(S.f){hb.textContent='Exit';hb.onclick=function(){if(confirm('Leave this checklist? You can come back to it.'))home()}}else{hb.textContent='Sign out';hb.onclick=function(){if(confirm('Sign out?'))out()}}
  if(!S.d||!S.d.w){if(S.loadErr){a.innerHTML=retryV();return}a.innerHTML='<p class="muted">Loading…</p>';if(!S.loading){S.loading=1;load(false,false,function(){S.loading=0;draw()})}return}
- var V={hist:histV,days:daysV,editday:editDayV,weektips:weekTipsV,home:homeV,flow:flowV,collect:collectV,one:oneV,oldersafe:olderSafeV,store:storeV,owner:ownerV,fixp:fixpV,payone:payoneV,job:jobV,askpick:askPickV,bill:billV,safeout:safeOutV,stay:stayV,tipout:tipoutV,safecash:safeCashV}; /* 1217a */ /* 1216a */
- chkLost();var gq=(S.x.gotQ||[]).filter(function(q){return !q.done})[0];
+ var V={hist:histV,days:daysV,editday:editDayV,weektips:weekTipsV,home:homeV,flow:flowV,collect:function(){return W().v1225?coV():collectV()},one:oneV,oldersafe:olderSafeV,store:storeV,owner:ownerV,fixp:fixpV,payone:payoneV,job:jobV,askpick:askPickV,bill:billV,safeout:safeOutV,stay:stayV,tipout:function(){return W().v1225?giveV():tipoutV()},safecash:safeCashV,co:coV,give:giveV,close:closeV2,safemenu:safeMenuV}; /* 1217a */ /* 1216a */
+ chkLost();var gq=S.d.w.v1225?null:(S.x.gotQ||[]).filter(function(q){return !q.done})[0]; /* 1225a: no 'Is this right' screens */
  a.innerHTML=vaBar()+freshBar()+(gq&&!S.va?gotFull(gq):(V[S.v]||homeV)());a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade');
  var f=a.querySelector('[data-focus]');if(f)setTimeout(function(){f.focus()},60);
 }
-function freshBar(){if(!/^(home|owner|collect)$/.test(S.v)||S.f)return '';var age=S.gotAt?Date.now()-S.gotAt:Infinity;if(age<180000&&!S.loadErr)return '';
+function freshBar(){if(!/^(home|owner|collect|co)$/.test(S.v)||S.f)return '';var age=S.gotAt?Date.now()-S.gotAt:Infinity;if(age<180000&&!S.loadErr)return '';
  var t=S.gotAt?new Date(S.gotAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
  return '<div class="chip '+(S.loadErr?'bad':'mid')+'" onclick="S.loadErr=0;load(true,true)" style="cursor:pointer">'+(S.loadErr?'Couldn\'t update the numbers. ':'Updating… ')+(t?'These are from '+t+'. ':'')+'<b>Tap here to update</b></div>'}
 function login(){
@@ -214,7 +214,7 @@ function nextJob(){var w=W();if(!w||w.closed===undefined)return null;
  var cf=w.flow&&w.flow.close&&w.flow.close.step,lf=localFlow();
  var so=storeOpen(),soJ=so?{k:'store',ic:'🛒',t:'Back from the store?',sub:so.what+' · '+(so.by&&so.by!==S.me?first(so.by)+' took ':'you took ')+m(so.amt),b:'Save the receipt',fn:so.srv?"startStore(1,'"+so.id+"')":'startStore(1)'}:null;if(so&&!so.srv)return soJ; /* this phone's own run first (as before); a run known only from the server comes after the morning jobs (below) */
  if(lf)return {k:'lf-'+lf.mode,ic:'▶',t:'Keep going',sub:'You were in the middle of: '+({take:'Take over',first:'Start the day',store:'Store run'})[lf.mode],b:'Continue',fn:lf.mode==='store'?'startStore()':"startFlow('"+lf.mode+"',1)"};
- if(cf&&!w.closed)return {k:'close-resume',ic:'🌙',t:'Finish closing',sub:(w.flow.close.by===S.me?'You':first(w.flow.close.by))+' started closing. Pick up where it stopped.',b:'Keep closing',fn:"startFlow('close')"};
+ if(cf&&!w.closed&&!w.v1225)return {k:'close-resume',ic:'🌙',t:'Finish closing',sub:(w.flow.close.by===S.me?'You':first(w.flow.close.by))+' started closing. Pick up where it stopped.',b:'Keep closing',fn:"startFlow('close')"};
  if(!w.started)return {k:'first',ic:'🌅',t:hello(),b:'Start',fn:"startFlow('first')",plain:1};
  if(!w.opened&&!w.closed&&w.hourNow<w.closeH-1){var lt=w.hourNow>=w.openH+1,ao=w.ask_open,fo=w.flow&&w.flow.open&&w.flow.open.step,tg=lt?'Late: should be done by '+(w.openH+1>12?w.openH-11+' PM':w.openH+1+' AM'):'';
   if(ao&&ao.to===S.me&&ao.by!==S.me&&!fo)return {k:'open',ic:'🌅',t:hello(),sub:first(ao.by)+' says you\'re opening today.',b:'Start the morning checklist',fn:"startFlow('open')",plain:1,late:lt,tag:tg};
@@ -226,10 +226,11 @@ function nextJob(){var w=W();if(!w||w.closed===undefined)return null;
  var ov=(w.over||[])[0];if(ov&&!w.owner)return {k:'over-'+ov.id,over:ov,late:1}; /* 1216a: stayed over 1 h */
  if(w.noMgr&&!w.closed)return {k:'nomgr',ic:'⚠️',t:'No manager is on duty',sub:w.noMgr.n+(w.noMgr.n>1?' people are':' person is')+' still clocked in. No manager since '+w.noMgr.since+'.',b:'I\'m the manager now',fn:'dutyOn()',late:1}; /* 12/14 */
  var out=outList().filter(function(r){return r.clockedOut&&r.name!==S.me&&!r.notReady});
- if(!w.closed&&out.length){var r=out[0];return {k:'co-'+r.key,ic:'🧾',t:'Check out '+first(r.name),sub:first(r.name)+' clocked out at '+r.clockedOut+'.',b:'Check out',fn:"S.x.focus='"+jq(r.key)+"';go('collect')",late:(r.outMin||0)>20}}
+ if(!w.closed&&out.length&&!w.v1225){var r=out[0];return {k:'co-'+r.key,ic:'🧾',t:'Check out '+first(r.name),sub:first(r.name)+' clocked out at '+r.clockedOut+'.',b:'Check out',fn:"S.x.focus='"+jq(r.key)+"';go('collect')",late:(r.outMin||0)>20}}
  if(w.safe&&w.fresh&&!w.owner&&!w.closed&&w.hourNow<w.closeH-1)return {k:'fresh',ic:'🔐',t:'Fresh start: count the safe',sub:'Count everything in the safe once, with last night\'s envelope. Then the safe opens again.',b:'Start',fn:"startFlow('safe')"};
  if(soJ)return soJ; /* owner 12/10e: unfinished store run from the server (started on another phone) */
  /* owner 12/9b: no full-screen daily safe job; Lisa/Chef use the Count the safe button on home any time */
+ if(!w.closed&&w.hourNow>=w.closeH-1&&w.v1225)return {k:'close',ic:'',t:'Close for the night',sub:(coList().filter(function(r){return r.today}).length?coList().filter(function(r){return r.today}).length+' still owe the house. ':'')+'3 steps.',b:'Close for the night',fn:"startFlow('close')",late:w.hourNow>=w.closeH+1}; /* 1225a */
  if(!w.closed&&w.hourNow>=w.closeH-1){var ac=w.ask_close;
   if(ac&&ac.to===S.me&&ac.by!==S.me)return {k:'close',ic:'🌙',t:'Close for the night',sub:closeLine()+'. '+first(ac.by)+' says you\'re closing tonight ('+w.closeLabel+' close).',b:'Start closing',fn:"startFlow('close')",late:w.hourNow>=w.closeH+1};
   if(ac&&ac.to!==S.me&&!(ac.mins>=(w.askMin||15)&&w.hourNow>=w.closeH+0.25))return null;
@@ -254,17 +255,17 @@ function dutyOff(){var w=W(),hd=w.holder===S.me&&!w.closed;if(!confirm(hd?'You h
 function hello(){var h=W().hourNow||12;return (h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', '+first(S.me)}
 /* owner 12/12b: under the top task card, everyone ELSE still waiting to check out today (same people + amounts as Server checkout) */
 function alsoList(skipKey){var w=W();if(!w||w.closed)return [];
- var L=outList().filter(function(r){if(r.key===skipKey)return false;var ow=r.got!==null?r.stillOwes:r.owes,lf=Math.round((Number(r.owed||0)-Number(r.paid||0))*100)/100;r._ow=ow>0?ow:0;r._lf=!(ow>0)&&lf>=1?lf:0;return r._ow>0||r._lf>0});
+ var L=outList().filter(function(r){if(r.key===skipKey)return false;var ow=r.got!==null?r.stillOwes:r.owes,lf=Math.round((Number(r.owed||0)-Number(r.paid||0))*100)/100;r._ow=ow>0?ow:0;r._lf=!(ow>0)&&lf>=1&&!w.v1225?lf:0;return r._ow>0||r._lf>0});
  return L.sort(function(a,b){return (b._ow>0?1:0)-(a._ow>0?1:0)||(b.clockedOut?1:0)-(a.clockedOut?1:0)||(b.outMin||0)-(a.outMin||0)||String(a.name).localeCompare(String(b.name))})}
 function alsoV(j){var sk=j&&/^co-/.test(j.k)?j.k.slice(3):null,L=alsoList(sk);if(!L.length)return '';
  return '<div class="card also" id="also"><b>Also waiting</b>'+L.map(function(r){return '<button class="arow" data-k="'+esc(r.key)+'" onclick="alsoGo(this)"><span class="an">'+esc(first(r.name))+(r.clockedOut?' <span class="sm">(left)</span>':'')+'</span>'+
   (r._ow>0?'<span class="pill p-owes">owes '+md(r._ow)+'</span>':'<span class="pill p-gets">house pays '+md(r._lf)+'</span>')+'<span class="ch">▶</span></button>'}).join('')+'</div>'}
-function alsoGo(el){S.x.focus=el.getAttribute('data-k');go('collect')}
+function alsoGo(el){S.x.focus=el.getAttribute('data-k');go(W().v1225?'co':'collect')}
 /* 1216a (owner 12/15): '<Name> is 1 h past their 3:00 PM shift' + Clock out at their scheduled end / Staying, reason */
 function overV(j){var o=j.over,n=first(o.name);return '<div class="gox urgent" id="overcard"><div class="ic">⏰</div><h1>'+esc(o.name)+' is '+o.h+' h past their '+esc(o.sl)+' shift</h1>'+
  '<p class="sub">Still clocked in. Clock them out, or write why they are staying.'+(o.lastAct?' Their last sale was '+esc(o.atL)+', so the clock-out is '+esc(o.atL)+'.':'')+'</p>'+
  '<button class="go" onclick="overOut(\''+jq(o.id)+'\')">Clock out at '+esc(o.lastAct?o.atL:o.sl)+' ▶</button>'+
- '<button class="go" style="background:#fff;color:var(--b);border:2px solid var(--b)" onclick="S.x.stayFor='+esc(JSON.stringify(o.name))+';go(\'stay\')">Staying, reason…</button>'+
+ (W().v1225?'<input id="ovwhy" maxlength="120" placeholder="Why are they staying? (optional)" style="margin-top:12px"><button class="go" id="staybtn" style="background:#fff;color:var(--b);border:2px solid var(--b)" onclick="stayOne(\''+jq(o.name)+'\')">Staying</button>':'<button class="go" style="background:#fff;color:var(--b);border:2px solid var(--b)" onclick="S.x.stayFor='+esc(JSON.stringify(o.name))+';go(\'stay\')">Staying, reason…</button>')+
  '<button class="other" onclick="S.x.skip=\''+jq(j.k)+'\';draw()">Something else</button></div>'}
 function overOut(id){var o=(W().over||[]).filter(function(x){return x.id===id})[0];if(!o)return;var t=o.lastAct?o.atL:o.sl;if(!confirm('Clock '+first(o.name)+' out in Square at '+t+'?'))return;
  call('wDo',[S.t,'clockReq',{id:id}],function(r){toast('Saved ✓ The app clocks '+first(o.name)+' out at '+((r&&r.at)||t)+' within 5 minutes.');home()},{state:1})}
@@ -302,7 +303,7 @@ function homeV(){
  var w=W(),h='';
  if(w.owner&&!S.x.mgr)return ownerV();
  var j=nextJob();if(j&&S.x.skip!==j.k)return onceV()+(j.ask?askV(j.ask):j.over?overV(j):goV(j))+alsoV(j);
- if(!w.owner)return mgrHome();
+ if(!w.owner||w.v1225)return mgrHome()+(w.owner?'<button class="btn btn2" onclick="S.x.mgr=0;draw()">Back to the owner view</button>':'');
  h+=onceV()+jobsMine()+jointCard()+glanceV();
  var wait=needCollect(false).length;
  if(w.closed)h+='<div class="res okc">All done for today ✓<div class="sm">Closed by '+esc(first(w.closed.by))+' at '+esc(w.closed.at)+'</div></div>';
@@ -335,7 +336,7 @@ function homeV(){
  h+='<p class="sm" style="text-align:center;margin-top:16px"><a href="#" onclick="load(true);return false">↻ Refresh</a></p>';
  return h}
 /* owner 12/9 bare-bones managers: only the jobs that apply right now, one plain line each. No totals, balances, notices, problems, forecast or logs. */
-function mgrHome(){var w=W(),h=onceV()+meMineV()+jobsMine()+billCards()+jointCard()+glanceV(),L=[],so=storeOpen(),wt=outList();
+function mgrHome(){if(W().v1225)return mgrHome25();var w=W(),h=onceV()+meMineV()+jobsMine()+billCards()+jointCard()+glanceV(),L=[],so=storeOpen(),wt=outList();
  if(w.closed)h+='<div class="res okc">All done for today ✓</div>';
  if(w.holderOut&&w.holderOut.name!==S.me)L.push(bigB("startFlow('take')",'🔁','Take over the envelope',first(w.holderOut.name)+(w.holderOut.duty?' left':' clocked out')+' with today\'s envelope.',0,'sug'));
  if(!w.started)L.push(bigB("startFlow('first')",'🌅','Morning checklist','Start the day.',0,'sug'));
@@ -366,6 +367,106 @@ function resCard(){var R=W().resWeek;if(!R)return '';var D=R.days||[],O=S.x.ro||
 function resRow(r){var hi=r.bday||r.big,on=[r.o,r.x].filter(function(x){return x}).join(' · ');
  return '<div class="row" style="padding:6px 4px;border-top:1px solid #0001'+(hi?';background:#fff3d6':'')+'"><span><b>'+esc(r.t)+'</b> '+esc(r.n)+(r.bday?' 🎂':'')+(r.big?' <span class="chip mid">Group</span>':'')+(on?'<div class="sm">'+esc(on)+'</div>':'')+'</span><span class="v">'+(r.g?r.g+(r.g>1?' guests':' guest'):'size ?')+'</span></div>'}
 function undo(id){if(!confirm('Undo your last entry?'))return;call('wDo',[S.t,'undo',{id:id}],function(){toast('Undone. Do it again with the right number.');draw()},{state:1})}
+
+/* ===================== 1225a (owner 12/25): simpler manager screens. No emojis on these screens. ===================== */
+function bigN(fn,t,s,n,cls,id){return '<button class="big '+(cls||'')+'"'+(id?' id="'+id+'"':'')+' onclick="'+fn+'"><span style="flex:1">'+t+(s?'<span class="s">'+s+'</span>':'')+'</span>'+(n?'<span class="n">'+n+'</span>':'')+'</button>'}
+function owesOf(r){return r.got!==null&&r.got!==undefined?r.stillOwes:r.owes}
+/* Check out list = people who owe the house: today's (not checked out, not carried) + older debts of people working today */
+function coList(){var w=W(),on=w.onNow||[];return rows().filter(function(r){if(r.forgiven||OWNERS.indexOf(r.name)>=0)return false;var o=owesOf(r);if(!(o>0.5))return false;
+ if(r.today)return !r.out&&!r.left&&!r.co;return !!r.needCollect&&on.indexOf(r.name)>=0}).sort(function(a,b){return (b.today?1:0)-(a.today?1:0)||(b.clockedOut?1:0)-(a.clockedOut?1:0)||String(a.name).localeCompare(String(b.name))})}
+function mgrHome25(){var w=W(),h=onceV()+meMineV()+jobsMine()+billCards()+jointCard(),L=coList(),n=L.length;
+ if(w.closed)h+='<div class="res okc" id="closeddone">Closed for tonight'+(w.closed.by?' by '+esc(first(w.closed.by))+' at '+esc(w.closed.at):'')+'</div>';
+ h+=bigN("S.x.coDiff=null;go('co')",'Check out',n?'Owe the house: '+esc(L.map(function(r){return first(r.name)}).join(', ')):'Nobody owes the house right now',n,n?'sug':'','b_co');
+ h+=bigN('giveGo()','Give someone cash','Tips they are owed this week, or a small advance',0,'','b_give');
+ if(!w.closed)h+=bigN("startFlow('close')",'Close for the night',esc(w.closeLabel)+' close. One screen.',0,w.hourNow>=w.closeH-1?'sug':'','b_close');
+ if(!w.opened&&!w.closed)h+=bigN("startFlow('open')",'Start the day','Count the drawer',0,w.hourNow>=w.openH&&w.hourNow<w.closeH-1?'sug':'','b_open');
+ if(w.safe)h+=bigN("go('safemenu')",'Safe / Store run',storeOpen()?'Back from the store? Save the receipt.':'Count the safe, store run, take cash out',w.sealedN||0,'','b_safe');
+ var mo='';
+ mo+=glanceV()+resCard();
+ mo+='<button class="btn btn2" onclick="daysGo()">Days</button><button class="btn btn2" onclick="weekTipsGo(\'this\')">Weekly tips</button>';
+ mo+='<button class="btn btn2" onclick="startFlow(\'bar\')">New bartender</button><button class="btn btn2" onclick="startFlow(\'take\')">Take over the envelope</button>';
+ if(!w.safe&&(w.storeOK||storeOpen()))mo+='<button class="btn btn2" onclick="'+(storeOpen()?'startStore(1)':'startStore()')+'">Store run</button>';
+ if(w.onDuty&&w.onDuty.on&&!w.closed)mo+='<button class="btn btn2" id="dutyoff" onclick="dutyOff()">I\'m leaving: hand off</button>';
+ if(!standalone())mo+='<button class="btn btn2" onclick="inst()">Put this app on my home screen</button>';
+ mo+='<p class="sm" style="text-align:center"><a href="#" onclick="load(true);return false">Refresh</a></p>';
+ h+='<details class="more" id="moremenu"><summary>More</summary>'+mo+'</details>';
+ return h}
+/* ---------- Check out: collect right on the card ---------- */
+function coCard(r){var k=jq(r.key),o=owesOf(r),fn=esc(first(r.name)),dif=S.x.coDiff===r.key,self=r.name===S.me;
+ var h='<div class="card pcard st-owes" data-k="'+esc(r.key)+'"><div class="row"><span class="pn">'+esc(r.name)+'</span><span class="pill p-owes">Owes '+md(o)+'</span></div>';
+ if(!r.today)h+='<div class="sm">From '+esc(dayLbl(String(r.key).split('|')[0]))+'</div>';else if(r.clockedOut)h+='<div class="sm">Clocked out '+esc(r.clockedOut)+'</div>';
+ if((r.open||[]).length)h+='<div class="chip mid">Open check in Square: '+(r.open||[]).map(function(x){return esc(x.t)+' '+m(x.amt)}).join(', ')+'. Ask them to close it.</div>';
+ if(self)h+='<div class="sm">Your own cash. Put it in today\'s envelope.</div>';
+ if(!dif)return h+'<button class="btn gbtn" onclick="coGot(\''+k+'\',0)">Got '+md(o)+'</button><button class="alt" onclick="S.x.coDiff=\''+k+'\';draw()">Different amount</button></div>';
+ return h+'<label>How much did '+(self?'you':fn)+' hand in?</label><input id="coamt" inputmode="decimal" placeholder="0.00" data-focus style="font-size:22px"><label>Note (optional)</label><input id="conote" maxlength="150" placeholder="For example: part was paid by card">'+
+  '<button class="btn gbtn" onclick="coGot(\''+k+'\',1)">Save</button><button class="alt" onclick="S.x.coDiff=null;draw()">Cancel</button></div>'}
+function coGot(key,dif){if(S.x.coBusy)return;var r=rows().filter(function(x){return x.key===key})[0];if(!r)return;var a=owesOf(r),n='';
+ if(dif){var v=String(($('coamt')||{}).value||'').replace(/[$,\s]/g,'');a=Number(v);if(v===''||isNaN(a)||a<=0){toast('Type how much they handed you',true);return}n=String(($('conote')||{}).value||'').trim()}
+ S.x.coBusy=1;call('wGot',[S.t,key,a,n],function(){S.x.coBusy=0;S.x.coDiff=null;S.x.freshKey=null;toast('Saved: '+first(r.name)+' handed in '+md(a));draw()},{state:1,fail:function(){S.x.coBusy=0}})}
+function coV(){S.f=null;var L=coList(),h='<button class="back" onclick="home()">‹ Back</button><h2>Check out</h2>';
+ h+='<p class="sm">Only people who owe the house are here. Everyone else is checked out by the app. What the house owes them goes on their paycheck.</p>';
+ if(!L.length)return h+'<div class="res okc" id="conone">Nobody owes the house right now.</div><button class="btn" onclick="home()">Home</button>';
+ return h+L.map(coCard).join('')}
+/* ---------- Give someone cash ---------- */
+function giveGo(){S.x.gv={};S.v='give';try{history.pushState({v:'give'},'')}catch(e){}window.scrollTo(0,0);draw();call('wGiveList',[S.t],function(r){if(!S.x.gv)S.x.gv={};S.x.gv.L=r;S.x.gv.err=null;draw()},{quiet:1,fail:function(e){S.x.gv=S.x.gv||{};S.x.gv.err=String(e||'').replace(/^Error:\s*/,'')||'Could not load the list.';draw()}})}
+function giveKeep(){var g=S.x.gv;if(!g)return;var a=$('gamt'),n=$('gnote');if(a)g.amt=a.value;if(n)g.note=n.value}
+function givePick(n){var g=S.x.gv;g.who=n;g.amt=undefined;g.note='';g.src=null;draw()}
+function giveV(){var g=S.x.gv||(S.x.gv={}),L=g.L,h='<button class="back" onclick="home()">‹ Back</button><h2>Give someone cash</h2>';
+ if(g.done)return h+'<div class="res okc" id="givedone">Saved</div><p class="say">'+esc(g.done)+'</p><button class="btn" onclick="home()">Done</button><button class="btn btn2" onclick="giveGo()">Give someone else cash</button>';
+ if(!L)return h+(g.err?'<div class="res bad">'+esc(g.err)+'</div><button class="btn" onclick="giveGo()">Try again</button>':'<p class="muted">Loading…</p>');
+ var P=L.people||[];
+ if(!g.who){var ow=P.filter(function(p){return p.owed>0.004}),rest=P.filter(function(p){return !(p.owed>0.004)});
+  h+='<p class="say">Who gets the cash?</p>';
+  if(!ow.length)h+='<div class="sm">Nobody is owed tips this week yet.</div>';
+  ow.forEach(function(p){h+='<button class="btn btn2 gpick" style="text-align:left" onclick="givePick(\''+jq(p.name)+'\')">'+esc(p.name)+'<span class="sm" style="display:block">Owed '+m(p.owed)+' this week'+(p.today?' · worked today':'')+'</span></button>'});
+  h+='<label>Someone else</label><select id="gother" onchange="if(this.value)givePick(this.value)"><option value="">Pick a name</option>'+rest.map(function(p){return '<option>'+esc(p.name)+'</option>'}).join('')+'</select>';
+  return h}
+ var p=P.filter(function(x){return x.name===g.who})[0]||{name:g.who,owed:0};
+ var srcs=[];if(!L.closed)srcs.push(['ENV','Today\'s envelope']);if(L.safe!==null&&L.safe!==undefined)srcs.push(['BAG','The safe']);
+ if(!g.src&&srcs.length)g.src=srcs[0][0];
+ h+='<div class="card"><div class="row"><b>'+esc(p.name)+'</b><a href="#" class="sm" onclick="giveKeep();S.x.gv.who=null;draw();return false">Change</a></div><div class="sm">'+(p.owed>0.004?'Owed '+m(p.owed)+' this week (tips, today included).':'Not owed anything this week yet. What you give is an advance (up to '+md(L.advMax)+').')+'</div></div>';
+ h+='<label>How much?</label><input id="gamt" inputmode="decimal" placeholder="0.00" value="'+esc(g.amt!==undefined?g.amt:(p.owed>=1?String(Math.floor(p.owed+1e-9)):''))+'" style="font-size:24px">';
+ if(srcs.length>1)h+='<label>From</label><div class="half">'+srcs.map(function(s){return '<button class="btn '+(g.src===s[0]?'gbtn':'btn2')+'" id="gsrc_'+s[0]+'" onclick="giveKeep();S.x.gv.src=\''+s[0]+'\';draw()">'+s[1]+'</button>'}).join('')+'</div>';
+ else if(srcs.length)h+='<div class="sm" style="margin-top:6px">From '+srcs[0][1].replace(/^T/,'t')+'.</div>';
+ else h+='<div class="res bad">Today is closed: the envelope is in the safe. '+(L.safeOK?esc(L.safeShut||''):'Lisa or Chef can give it from the safe.')+'</div>';
+ if(L.safeOK&&L.safeShut&&!L.closed)h+='<div class="sm">Safe: '+esc(L.safeShut)+'</div>';
+ h+='<label>Note (optional)</label><input id="gnote" maxlength="120" value="'+esc(g.note||'')+'">';
+ if(srcs.length)h+='<button class="btn gbtn" id="gsave" onclick="giveSave()">Save</button>';
+ return h+'<p class="sm">More than they are owed: up to '+md(L.advMax)+' extra is an advance and Michael is told. More than that: ask Michael.</p>'}
+function giveSave(){giveKeep();var g=S.x.gv,v=String(g.amt||'').replace(/[$,\s]/g,''),a=Number(v);if(v===''||isNaN(a)||a<=0){toast('Type the amount',true);return}if(g.busy)return;g.busy=1;
+ call('wGive',[S.t,g.who,a,g.src||'ENV',String(g.note||'').trim()],function(r){g.busy=0;g.done=r&&r.already?'Already saved.':first(g.who)+' got '+md(a)+' from '+(g.src==='BAG'?'the safe':'today\'s envelope')+'.'+(r&&r.adv>0.004?' '+md(r.adv)+' of it is an advance. Michael is told.':'')+' It comes off their paycheck.';draw()},{state:1,fail:function(){g.busy=0}})}
+/* ---------- Close for the night: one screen ---------- */
+function closeV2(){var w=W(),c=S.x.cl||(S.x.cl={}),L=coList().filter(function(r){return r.today}),h='<button class="back" onclick="home()">‹ Back</button><h2>Close for the night</h2>';
+ if(w.closed)return h+'<div class="res okc" id="cldoneok">Closed by '+esc(first(w.closed.by))+' at '+esc(w.closed.at)+'</div><button class="btn" onclick="home()">Home</button>';
+ h+=stillOnV();
+ h+='<div class="card"><b>1. People who owe the house</b><div class="sm">'+(L.length?'Tap Got when they hand it to you. Anyone you don\'t tap carries over to their next shift.':'Nobody. Everyone else is checked out by the app.')+'</div></div>';
+ h+=L.map(coCard).join('');
+ h+='<div class="card"><b>2. Drawer total</b><div class="sm">Count the drawer. It should be $300. It stays in the register.</div><input id="cldr" inputmode="decimal" placeholder="0.00" value="'+esc(c.dr||'')+'" oninput="S.x.cl.dr=this.value" style="font-size:22px">'+
+  '<details class="more"><summary>Count bill by bill</summary>'+billsHTML()+'<div class="tot" id="tot">You counted $0.00</div><button class="btn btn2" onclick="clUseB()">Use this total</button></details></div>';
+ h+='<div class="card" id="clenv"><b>3. Envelope: '+md(w.envBook||0)+'</b><div class="say">Seal it and put it in the safe.</div></div>';
+ return h+'<button class="btn gbtn" id="cldone" onclick="clDone()">Done</button>'}
+function clUseB(){var t=sumB();S.x.cl.dr=String(t);var e=$('cldr');if(e)e.value=t;toast('Drawer total: '+m(t))}
+function clDone(){if(S.x.clBusy)return;var c=S.x.cl||(S.x.cl={}),v=String(($('cldr')||{}).value||'').replace(/[$,\s]/g,''),a=v===''?null:Number(v);if(a!==null&&(isNaN(a)||a<0)){toast('Type the drawer total, like 300',true);return}
+ S.x.clBusy=1;var stop=function(){S.x.clBusy=0},fin=function(){call('wDo',[S.t,'close',{}],function(){S.x.clBusy=0;S.x.cl={};toast('Closed. Thank you.');home()},{state:1,fail:stop})};
+ if(a!==null&&!c.drSaved)call('wCount',[S.t,'DRAWER',a,2,'close',''],function(){c.drSaved=1;fin()},{state:1,fail:stop});else fin()}
+/* ---------- Safe / Store run (Lisa, Chef) ---------- */
+function safeMenuV(){var w=W(),so=storeOpen(),h='<button class="back" onclick="home()">‹ Back</button><h2>Safe / Store run</h2>';
+ h+=bigN("startFlow('safe')",'Count the safe',w.fresh?'Fresh start: count everything in the safe once.':w.safeCounted?'Counted today. Count again any time.':'Not counted yet today.',w.sealedN||0,!w.safeCounted||w.fresh?'sug':'');
+ if(so)h+=bigN(so.srv?"startStore(1,'"+so.id+"')":'startStore(1)','Back from the store','Save the receipt',0,'sug');
+ else if(w.safeShut)h+='<div class="chip mid">'+esc(w.safeShut)+'</div>';
+ else h+=bigN('startStore()','Store run','Buying something for the restaurant. Money from the safe.',0);
+ h+=bigN('safeGo()','Take cash from the safe','Bill or supplies, special duty, deposit or owner pickup, other',0);
+ return h}
+function stayOne(n){var why=String(($('ovwhy')||{}).value||'').trim();call('wDo',[S.t,'stay',{name:n,note:why}],function(){toast('Saved: '+first(n)+' is staying');home()},{state:1})}
+/* ---------- Owner: last 7 nights ---------- */
+function healthCard(){var H=W().health;if(!H)return '';var h='<div class="card" id="healthcard"><b>Last 7 nights</b>';
+ (H.days||[]).forEach(function(d){var st=d.by?'Closed by '+esc(first(d.by))+' '+esc(d.at):d.auto?'<span style="color:var(--r)">Auto-closed '+esc(d.at)+'</span>':d.none?'<span style="color:var(--r)">Not closed</span>':'<span class="muted">No activity</span>';
+  h+='<div style="border-top:1px solid #0001;margin-top:6px;padding-top:6px"><div class="row"><b class="sm">'+esc(d.label)+'</b><span class="sm">'+st+'</span></div>'+
+  ((d.autoOut||[]).length?'<div class="sm">Checked out by auto-close: '+esc(d.autoOut.join(', '))+'</div>':'')+((d.writeOffs||[]).length?'<div class="sm">Written off: '+esc(d.writeOffs.join(', '))+'</div>':'')+
+  ((d.flags||[]).length?'<div class="sm" style="color:var(--r)">Flags: '+esc(d.flags.join(', '))+'</div>':'')+'</div>'});
+ h+='<div class="row" style="margin-top:8px"><span>Check later items open</span><span class="v">'+(H.checkLater||0)+'</span></div>';
+ if(H.lastErr)h+='<div class="sm" style="color:var(--r)">Recent app error: '+esc(H.lastErr)+'</div>';
+ return h+'</div>'}
 
 /* ---------- BILL BOXES (blind count) ---------- */
 var BILLS=[100,50,20,10,5,1];
@@ -423,6 +524,7 @@ function curStep(){return FLOWS[S.f.mode].filter(function(s){return s.id===S.f.i
 function localFlow(){try{var f=JSON.parse(localStorage.getItem('trmh_f')||'null');return f&&f.day===W().day&&f.me===S.me?f:null}catch(e){return null}}
 function saveLocal(){if(!S.f||(S.f.mode!=='take'&&S.f.mode!=='first')){return}localStorage.setItem('trmh_f',JSON.stringify({day:W().day,me:S.me,mode:S.f.mode,id:S.f.id,outgoing:S.x.outgoing,gone:S.x.gone,old:S.x.old}))}
 function startFlow(mode,resume){var w=W();
+ if(mode==='close'&&w.v1225){S.f=null;S.c=null;S.x.cl=S.x.cl||{};S.v='close';try{history.pushState({v:'close'},'')}catch(e){}window.scrollTo(0,0);draw();load(true,true);return} /* 1225a */
  if(mode==='open'&&!w.started)mode='first';
  if(mode==='close'&&!w.opened&&!w.owner){/* close always allowed */}
  S.f={mode:mode,id:null};S.c=null;S.x.ended=0;S.x.endRes=null;S.x.didFresh=0;
@@ -973,7 +1075,7 @@ function vaCard(){if(!NAMES)getNames();var L=(NAMES||[]).filter(function(n){retu
  return '<div class="card"><b>👀 See what someone sees</b><div class="sm">Their exact screen, view only. Nothing can be changed.</div><select id="vasel"><option value="">Pick a name</option>'+L.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select><button class="btn btn2" onclick="vaStart()">See their screen ▶</button></div>'}
 /* 1217a (owner 12/16): Tip out. Tips still owed for the pay week, paid in cash from today's cash (any manager) or the safe (Lisa/Chef).
    The server confirms 'You got $X in tips. Is this right?' No = a dispute for the owner. Names and tip amounts only (no wages, no totals). */
-function tipGo(safe){S.x.tipSafe=safe?1:0;S.x.tp=null;S.x.tpe=null;S.x.tsel=null;S.x.tres=null;S.x.tokd=0;go('tipout');call('wTipList',[S.t],function(r){S.x.tp=r;draw()},{quiet:1,fail:function(e){S.x.tpe=String(e||'').replace(/^Error:\s*/,'');draw()}})}
+function tipGo(safe){if(W().v1225){giveGo();return}S.x.tipSafe=safe?1:0;S.x.tp=null;S.x.tpe=null;S.x.tsel=null;S.x.tres=null;S.x.tokd=0;go('tipout');call('wTipList',[S.t],function(r){S.x.tp=r;draw()},{quiet:1,fail:function(e){S.x.tpe=String(e||'').replace(/^Error:\s*/,'');draw()}})}
 function tipoutV(){var r=S.x.tp,h='<button class="back" onclick="home()">‹ Back</button><h2>Tip out</h2>';
  if(S.x.tres)return h+tipDoneV();if(S.x.tsel)return h+tipPayV();
  if(S.x.tpe)return h+'<div class="res bad">'+esc(S.x.tpe)+'</div>';if(!r)return h+'<p class="muted">Loading…</p>';
@@ -1019,7 +1121,7 @@ function safeCashV(){var w=W(),s=S.x.sc||(S.x.sc={}),h='<button class="back" onc
  if(!w.safe)return h+'<div class="res bad">Only Lisa or Chef take cash from the safe.</div>';
  if(w.safeShut)h+='<div class="chip mid">🔒 '+esc(w.safeShut)+'</div>';
  h+='<p class="sm">Pick what it is for. Every dollar out of the safe gets one of these.</p>';
- SAFEK.forEach(function(b){h+='<button class="big'+(s.k===b[0]?' sug':'')+'" id="sc_'+b[0]+'" onclick="scPick(\''+b[0]+'\')"><span class="i">'+b[1]+'</span><span>'+b[2]+(b[3]?'<span class="s">'+b[3]+'</span>':'')+'</span></button>'});
+ SAFEK.filter(function(b){return !(W().v1225&&b[0]==='staff')}).forEach(function(b){h+='<button class="big'+(s.k===b[0]?' sug':'')+'" id="sc_'+b[0]+'" onclick="scPick(\''+b[0]+'\')"><span class="i">'+b[1]+'</span><span>'+b[2]+(b[3]?'<span class="s">'+b[3]+'</span>':'')+'</span></button>'});
  if(!s.k)return h;
  var f='<div class="card" id="scform"><b>'+esc(SAFEK.filter(function(b){return b[0]===s.k})[0][2])+'</b>';
  if(s.k==='staff'){
@@ -1062,17 +1164,18 @@ function dispGo(id,right,got,app){if(!confirm(right?'Change it to '+md(got)+'? T
 /* 1216a (owner 12/15): Yesterday card on the owner home (no email) */
 function ydayCard(){var y=W().yday;if(!y)return '';var R=function(k,v){return '<div class="row"><span class="k">'+k+'</span><span class="v">'+v+'</span></div>'},L=function(t,x){return x.length?'<div style="margin-top:8px"><b class="sm">'+t+'</b>'+x.map(function(s){return '<div class="sm">• '+s+'</div>'}).join('')+'</div>':''};
  var h='<div class="card" id="ydaycard"><b>Yesterday · '+esc(y.label)+'</b> '+(y.closed?(y.closed.auto?'<span class="chip mid">auto-closed '+esc(y.closed.at)+'</span>':'<span class="chip okc">✓ closed by '+esc(first(y.closed.by))+' '+esc(y.closed.at)+'</span>'):'<span class="chip bad">not closed</span>');
- h+=R('Collected',m(y.collected))+R('Paid out',m(y.paid))+(y.tipped>0.004?R('Tipped out in cash',m(y.tipped)):'')+R('Sealed envelope',m(y.sealed))+R('Safe (book)',m(y.safe)+(y.safeNc>0.004?' <span class="sm">incl. '+m(y.safeNc)+' not counted yet</span>':''));
+ h+=R('Collected',m(y.collected))+R(W().v1225?'Paid out (incl. cash given)':'Paid out',m(y.paid))+(y.tipped>0.004?R('Tipped out in cash',m(y.tipped)):'')+R('Sealed envelope',m(y.sealed))+R('Safe (book)',m(y.safe)+(y.safeNc>0.004?' <span class="sm">incl. '+m(y.safeNc)+' not counted yet</span>':''));
  h+=L('Still owes the house',(y.owes||[]).map(function(o){return esc(o.n)+' '+md(o.a)+' (carried to their next shift)'}));
  h+=L('House owes (on the paycheck)',(y.pay||[]).map(function(o){return esc(o.n)+' '+md(o.a)}));
  h+=L('Not finished',(y.unfinished||[]).map(esc));
  h+=L('Check later: cash differences',(y.diffs||[]).map(esc)); /* 1216b */
  h+=L('Stayed past their schedule',(y.stays||[]).map(function(s){var t=Math.floor(s.ov/60),mi=s.ov%60;return esc(s.n)+': '+(t?t+' h ':'')+(mi?mi+' min':'')+' past '+esc(s.sl)+(s.end?' (out '+esc(s.end)+')':'')+' · '+(s.note?'note: '+esc(s.note):'<b style="color:var(--r)">stayed over, no note</b>')}));
  h+=L('Auto clock-outs',(y.auto||[]).map(esc));
- h+=L('Tip-outs (cash tips, off the paycheck)',(y.tipouts||[]).map(esc)); /* 1217a */
+ h+=L('Cash given (off the paycheck)',(y.gives||[]).map(esc)); /* 1225a */
+ h+=L('Tip-outs (cash tips, off the paycheck)',(y.tipouts||[]).filter(function(t){return !/ gave /.test(t)}).map(esc)); /* 1217a */
  h+=L('Cash taken from the safe',(y.safeOut||[]).map(esc)); /* 1217a */
  return h+'</div>'}
-function ownerV(){var w=W(),b=w.bal||{},h=dispCard()+jobsOwner()+billsOwner()+meCard()+ydayCard()+noticesV()+vaCard();
+function ownerV(){var w=W(),b=w.bal||{},h=dispCard()+jobsOwner()+billsOwner()+meCard()+ydayCard()+healthCard()+noticesV()+vaCard();
  h+='<div class="card"><div class="row"><b>Today at a glance</b><a href="#" class="sm" onclick="load(true);return false">↻ Refresh</a></div>';
  h+='<div class="row"><span>Morning checklist</span>'+(w.opened?'<span class="chip okc">✓ '+esc(first(w.opened.by))+' '+esc(w.opened.at)+'</span>':'<span class="chip '+(w.hourNow>=w.openH+1?'bad':'mid')+'">Not done yet</span>')+'</div>';
  if(w.fresh||w.freshRow)h+='<div class="row"><span>Fresh start 12/10</span>'+(w.freshRow?'<span class="chip okc">✓ '+esc(first(w.freshRow.by))+' '+m(w.freshRow.amt)+'</span> <a href="#" class="sm" onclick="redoFresh();return false">Redo fresh start</a>':'<span class="chip mid">Not counted yet</span>')+'</div>';
@@ -1224,7 +1327,7 @@ function res(how){var p0=(W().problems||[]).filter(function(x){return x.id===S.x
  call('wResolve',[S.t,S.x.pid,how,how==='found'?$('famt').value:0,$('box')?$('box').value:'',$('note').value],function(){toast('Fixed ✓');S.v='home';draw()},{state:1})}
 
 if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(e){}}
-var APPV='202612162048',lastChk=0;
+var APPV='202612250346',lastChk=0;
 /* pull down from the top to refresh (phones in "Add to Home Screen" mode have no browser refresh) */
 (function(){var y0=null,pulled=0,el=null;
  function bar(){if(!el){el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:30;text-align:center;font-weight:600;font-size:14px;padding:8px;color:var(--fg,#3B2A1A);background:#FFF2CC;transform:translateY(-100%);transition:transform .15s';document.body.appendChild(el)}return el}
@@ -1240,7 +1343,7 @@ var APPV='202612162048',lastChk=0;
 function busyTyping(){var a=document.activeElement;if((S.x.gotQ||[]).some(function(q){return !q.done})||/^(one|store|payone)$/.test(S.v))return true;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')}
 function autoFresh(){if(document.hidden||!S.t)return;var now=Date.now();if(now-lastChk<60000)return;lastChk=now;
  fetch('./?v='+now,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m2=t.match(/var APPV='([^']+)'/);
-  if(m2&&m2[1]!==APPV&&m2[1]!=='202612162048'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
+  if(m2&&m2[1]!==APPV&&m2[1]!=='202612250346'){S.x.newV=1;if(S.x.away&&!S.f&&!busyTyping()){location.reload();return}}}).catch(function(){});S.x.away=0;
  if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v)&&!S.va)load(false,true,function(){if(!S.f&&!busyTyping()&&/^(home|owner|collect)$/.test(S.v))draw()})}
 var hidAt=0;document.addEventListener('visibilitychange',function(){if(document.hidden){hidAt=Date.now();return}S.x.away=hidAt&&Date.now()-hidAt>180000?1:0;if(S.x.away&&S.x.newV&&!S.f){location.reload();return}lastChk=0;autoFresh()}); // owner 12/4: new version only after 3+ min away, never mid-use
 window.addEventListener('focus',function(){autoFresh()});
